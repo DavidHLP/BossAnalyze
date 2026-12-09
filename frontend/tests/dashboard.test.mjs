@@ -343,10 +343,12 @@ test('empty buckets have no peak and zero denominators have no share', () => {
   assert.equal(formatPercentage(visitShare(1, 3)), '33.3%')
 })
 
-test('snapshot timestamps share an explicit timezone policy without inventing server timezone', async () => {
+test('snapshot timestamps share readable labels without inventing server timezone', async () => {
   const { snapshotTime } = await import('../src/lib/dashboard.ts')
-  assert.equal(snapshotTime('2026-10-30T16:00:00'), '2026-10-30 16:00:00（服务端时间，时区未提供）')
-  assert.equal(snapshotTime('2026-10-30T16:00:00+08:00'), '2026-10-30 08:00:00.000Z（UTC）')
-  assert.equal(snapshotTime('2026-10-30T16:00:00+0800'), '2026-10-30 08:00:00.000Z（UTC）')
-  assert.equal(snapshotTime('2026-10-30T08:00:00.000Z'), '2026-10-30 08:00:00.000Z（UTC）')
+  assert.equal(snapshotTime('2026-10-30T16:00:00'), '2026年10月30日 16:00:00（服务端时间）')
+  assert.equal(snapshotTime('2026-10-30 16:00'), '2026年10月30日 16:00（服务端时间）')
+  assert.equal(snapshotTime('2026-10-30T16:00:00+08:00'), '2026年10月30日 08:00:00（协调世界时）')
+  assert.equal(snapshotTime('2026-10-30T16:00:00+0800'), '2026年10月30日 08:00:00（协调世界时）')
+  assert.equal(snapshotTime('2026-10-30T08:00:00.000Z'), '2026年10月30日 08:00:00（协调世界时）')
+  assert.equal(snapshotTime('not-a-time'), 'not-a-time')
 })

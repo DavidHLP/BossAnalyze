@@ -48,7 +48,7 @@ export function accessSnapshot(role: unknown, permissions: unknown) {
 }
 export function roleStatus(status: number | null) {
   if (status === 1) return { label: '启用', tone: 'success' } as const
-  if (status === 0) return { label: '停用', tone: 'danger' } as const
+  if (status === 0) return { label: '停用', tone: 'neutral' } as const
   return { label: '状态未知', tone: 'neutral' } as const
 }
 

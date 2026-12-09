@@ -423,7 +423,7 @@ async function confirmClear() {
           <div>
             <dt class="text-xs text-muted-foreground">状态</dt>
             <dd class="mt-1.5">
-              <StatusBadge :tone="current.status === 1 ? 'success' : current.status === 0 ? 'warning' : 'neutral'">
+              <StatusBadge :tone="current.status === 1 ? 'success' : 'neutral'">
                 {{ current.status === 1 ? '启用' : current.status === 0 ? '停用' : '未知' }}
               </StatusBadge>
             </dd>
@@ -476,7 +476,7 @@ async function confirmClear() {
               type="button"
               variant="outline"
               size="sm"
-              class="mt-2 text-foreground"
+              class="mt-2"
               :aria-disabled="pending || sessionChanged"
               @click="reloadRole"
               >重新读取角色</UiButton

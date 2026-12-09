@@ -4,7 +4,7 @@ const tones = {
   warning: 'bg-status-warning-surface text-status-warning-foreground',
   danger: 'bg-status-danger-surface text-status-danger-foreground',
   neutral: 'bg-status-neutral-surface text-status-neutral-foreground',
-  info: 'bg-accent-data-surface text-accent-data-foreground',
+  info: 'bg-status-info-surface text-status-info-foreground',
 } as const
 
 withDefaults(defineProps<{ tone?: keyof typeof tones }>(), { tone: 'neutral' })
@@ -17,8 +17,7 @@ withDefaults(defineProps<{ tone?: keyof typeof tones }>(), { tone: 'neutral' })
   >
     <span
       aria-hidden="true"
-      class="size-1.5 shrink-0 rounded-full"
-      :class="tone === 'info' ? 'bg-accent-data' : 'bg-current'"
+      class="size-1.5 shrink-0 rounded-full bg-current"
     />
     <slot />
   </span>

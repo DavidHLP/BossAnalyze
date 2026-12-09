@@ -35,7 +35,7 @@ const salaryBuckets = [
                 <span
                   v-for="bucket in salaryBuckets"
                   :key="bucket.label"
-                  class="min-w-0 flex-1 bg-chart-2/70"
+                  class="min-w-0 flex-1 bg-chart-2"
                   :style="{ height: bucket.height + '%' }"
                 />
               </div>
@@ -95,11 +95,11 @@ const salaryBuckets = [
 .login-salary-plot {
   background: repeating-linear-gradient(to top, transparent 0 calc(32% - 1px), color-mix(in oklch, currentColor 15%, transparent) calc(32% - 1px) 32%);
 }
-:global(.dark) .login-hero {
+.dark .login-hero {
   background-color: var(--sidebar);
   color: var(--sidebar-foreground);
 }
-:global(.dark) .login-hero-panel {
+.dark .login-hero-panel {
   background-color: var(--background);
 }
 </style>

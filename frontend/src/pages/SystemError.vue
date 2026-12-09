@@ -44,7 +44,7 @@ async function retry() {
     </header>
     <main class="grid flex-1 place-items-center pb-16">
       <section class="flex w-full max-w-lg flex-col gap-5 rounded-lg border bg-card p-6 text-card-foreground sm:p-8">
-        <p class="font-mono text-5xl font-semibold text-accent-data-foreground">{{ code }}</p>
+        <p class="font-mono text-5xl font-semibold text-muted-foreground">{{ code }}</p>
         <h1 class="text-2xl font-semibold tracking-tight">{{ title }}</h1>
         <UiAlert v-if="canRetry">
           <UiAlertTitle>已保留当前登录凭据</UiAlertTitle>

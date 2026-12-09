@@ -318,10 +318,10 @@ onMounted(async () => {
 
 <template>
   <section class="@container flex min-w-0 flex-col gap-3" aria-labelledby="recruitment-title">
-    <header class="flex flex-wrap items-end justify-between gap-2">
-      <div class="min-w-0 space-y-1">
-        <h1 id="recruitment-title" class="text-2xl font-bold tracking-tight sm:text-3xl">招聘数据分析</h1>
-        <p class="text-sm text-muted-foreground">比较职位样本的薪资、学历与经验分布，查看独立的全局高薪排行。</p>
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 id="recruitment-title" class="text-2xl font-semibold tracking-tight">招聘数据分析</h1>
+        <p class="hidden text-xs text-muted-foreground @3xl:block">比较职位样本的薪资、学历与经验分布</p>
       </div>
       <a
         href="#salary-ranking-title"
@@ -336,13 +336,13 @@ onMounted(async () => {
     </UiAlert>
 
     <form
-      class="min-w-0 space-y-3 rounded-lg border bg-card p-4"
+      class="min-w-0 space-y-2 rounded-lg border bg-card px-3 py-2"
       aria-label="招聘分析筛选"
       @submit.prevent="submitDraft()"
     >
       <UiCollapsible :open="!mobile || mobileFiltersOpen" @update:open="mobileFiltersOpen = $event">
         <UiCollapsibleTrigger v-if="mobile" as-child>
-          <UiButton type="button" variant="ghost" class="h-auto w-full justify-start px-0">
+          <UiButton type="button" variant="ghost" class="h-8 w-full justify-start px-0">
             <RiEqualizerLine aria-hidden="true" />
             筛选与分析
             <RiArrowDownSLine class="ml-auto" aria-hidden="true" />
@@ -352,69 +352,73 @@ onMounted(async () => {
           草稿 {{ conditionScope(draft) }} · {{ axesScope(draft) }}
         </p>
         <UiCollapsibleContent>
-          <div class="grid grid-cols-2 items-start gap-3 @2xl:grid-cols-4 @5xl:grid-cols-[1fr_1.18fr_.76fr_.76fr_auto_auto]">
-            <UiField class="min-w-0 gap-1.5">
-              <UiFieldLabel id="recruit-city-label" for="recruit-city">城市</UiFieldLabel>
-              <OptionPicker
-                id="recruit-city"
-                :model-value="draft.city"
-                :options="cityOptions"
-                search-label="搜索城市"
-                :disabled="cityPending || queryPending || restoring"
-                described-by="recruit-city-status"
-                @update:model-value="changeDraftCity"
-              />
-              <div id="recruit-city-status" ref="cityFeedback" tabindex="-1" class="empty:sr-only">
-                <p v-if="cityPending || (cityState === 'ready' && !cities.length)" role="status" class="text-xs text-muted-foreground">
-                  {{ cityPending ? '正在加载城市选项…' : '暂无城市选项，可使用全部城市。' }}
-                </p>
-                <p v-else-if="cityState === 'error' || cityState === 'forbidden'" role="alert" class="text-xs text-destructive">
-                  {{ cityState === 'forbidden' ? '无权读取城市选项。' : '城市选项读取失败。' }}
-                </p>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div class="flex min-w-0 items-center gap-1.5">
+              <UiFieldLabel id="recruit-city-label" for="recruit-city" class="shrink-0 text-xs text-muted-foreground">城市</UiFieldLabel>
+              <div class="min-w-0 w-36">
+                <OptionPicker
+                  id="recruit-city"
+                  :model-value="draft.city"
+                  :options="cityOptions"
+                  search-label="搜索城市"
+                  :disabled="cityPending || queryPending || restoring"
+                  described-by="recruit-city-status"
+                  @update:model-value="changeDraftCity"
+                />
+                <div id="recruit-city-status" ref="cityFeedback" tabindex="-1" class="empty:sr-only">
+                  <p v-if="cityPending || (cityState === 'ready' && !cities.length)" role="status" class="mt-1 text-[11px] text-muted-foreground">
+                    {{ cityPending ? '正在加载城市选项…' : '暂无城市选项，可使用全部城市。' }}
+                  </p>
+                  <p v-else-if="cityState === 'error' || cityState === 'forbidden'" role="alert" class="mt-1 text-[11px] text-destructive">
+                    {{ cityState === 'forbidden' ? '无权读取城市选项。' : '城市选项读取失败。' }}
+                  </p>
+                </div>
+                <UiButton
+                  v-if="cityState === 'error' || cityState === 'forbidden'"
+                  type="button" variant="outline" size="sm" class="mt-1 h-7 self-start"
+                  :aria-disabled="cityPending || restoring"
+                  @click="retryCities"
+                >重试城市选项</UiButton>
               </div>
-              <UiButton
-                v-if="cityState === 'error' || cityState === 'forbidden'"
-                type="button" variant="outline" size="sm" class="self-start"
-                :aria-disabled="cityPending || restoring"
-                @click="retryCities"
-              >重试城市选项</UiButton>
-            </UiField>
+            </div>
 
-            <UiField class="min-w-0 gap-1.5">
-              <UiFieldLabel id="recruit-position-label" for="recruit-position">职位</UiFieldLabel>
-              <OptionPicker
-                id="recruit-position"
-                v-model="draft.position"
-                :options="positionOptions"
-                search-label="搜索职位"
-                :disabled="positionPending || queryPending || restoring"
-                described-by="recruit-position-status"
-              />
-              <div id="recruit-position-status" ref="positionFeedback" tabindex="-1" class="empty:sr-only">
-                <p v-if="positionPending || (positionState === 'ready' && !positions.length)" role="status" class="text-xs text-muted-foreground">
-                  {{ positionPending ? '正在加载职位选项…' : '当前范围暂无职位选项，可使用全部职位。' }}
-                </p>
-                <p v-else-if="positionState === 'error' || positionState === 'forbidden'" role="alert" class="text-xs text-destructive">
-                  {{ positionState === 'forbidden' ? '无权读取职位选项。' : '职位选项读取失败，可重试或切换城市。' }}
-                </p>
+            <div class="flex min-w-0 items-center gap-1.5">
+              <UiFieldLabel id="recruit-position-label" for="recruit-position" class="shrink-0 text-xs text-muted-foreground">职位</UiFieldLabel>
+              <div class="min-w-0 w-36">
+                <OptionPicker
+                  id="recruit-position"
+                  v-model="draft.position"
+                  :options="positionOptions"
+                  search-label="搜索职位"
+                  :disabled="positionPending || queryPending || restoring"
+                  described-by="recruit-position-status"
+                />
+                <div id="recruit-position-status" ref="positionFeedback" tabindex="-1" class="empty:sr-only">
+                  <p v-if="positionPending || (positionState === 'ready' && !positions.length)" role="status" class="mt-1 text-[11px] text-muted-foreground">
+                    {{ positionPending ? '正在加载职位选项…' : '当前范围暂无职位选项，可使用全部职位。' }}
+                  </p>
+                  <p v-else-if="positionState === 'error' || positionState === 'forbidden'" role="alert" class="mt-1 text-[11px] text-destructive">
+                    {{ positionState === 'forbidden' ? '无权读取职位选项。' : '职位选项读取失败，可重试或切换城市。' }}
+                  </p>
+                </div>
+                <UiButton
+                  v-if="positionState === 'error' || positionState === 'forbidden'"
+                  type="button" variant="outline" size="sm" class="mt-1 h-7 self-start"
+                  :aria-disabled="positionPending || restoring"
+                  @click="retryPositions"
+                >重试职位选项</UiButton>
               </div>
-              <UiButton
-                v-if="positionState === 'error' || positionState === 'forbidden'"
-                type="button" variant="outline" size="sm" class="self-start"
-                :aria-disabled="positionPending || restoring"
-                @click="retryPositions"
-              >重试职位选项</UiButton>
-            </UiField>
+            </div>
 
-            <UiField v-for="axis in axisFields" :key="axis.key" class="min-w-0 gap-1.5">
-              <UiFieldLabel :for="`recruit-axis-${axis.key}`">{{ axis.label }}</UiFieldLabel>
-              <div class="relative min-w-0">
+            <div v-for="axis in axisFields" :key="axis.key" class="flex min-w-0 items-center gap-1.5">
+              <UiFieldLabel :for="`recruit-axis-${axis.key}`" class="shrink-0 text-xs text-muted-foreground">{{ axis.label }}</UiFieldLabel>
+              <div class="relative min-w-0 w-28">
                 <select
                   :id="`recruit-axis-${axis.key}`"
                   v-model="draft[axis.key]"
                   :disabled="queryPending || restoring"
                   aria-describedby="recruit-axis-help"
-                  class="h-9 w-full appearance-none truncate rounded-md border border-input bg-background py-1.5 pr-7 pl-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  class="h-8 w-full appearance-none truncate rounded-md border border-input bg-background py-1 pr-7 pl-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <option
                     v-for="option in analysisAxes"
@@ -424,23 +428,23 @@ onMounted(async () => {
                     class="bg-popover text-popover-foreground"
                   >{{ option.label }}</option>
                 </select>
-                <RiArrowDownSLine class="pointer-events-none absolute top-2.5 right-2 size-4 text-muted-foreground" aria-hidden="true" />
+                <RiArrowDownSLine class="pointer-events-none absolute top-2 right-2 size-4 text-muted-foreground" aria-hidden="true" />
               </div>
-            </UiField>
+            </div>
 
-            <div class="col-span-2 flex flex-wrap items-center gap-2 @5xl:col-span-1 @5xl:pt-[22px]">
-              <UiButton type="submit" :aria-disabled="draftPending" class="aria-disabled:opacity-50">
+            <p id="recruit-axis-help" class="sr-only @5xl:not-sr-only @5xl:min-w-0 @5xl:flex-1 @5xl:text-right @5xl:text-[11px] @5xl:text-muted-foreground">
+              两轴须不同，也可选择经验折算值
+            </p>
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+              <UiButton type="submit" size="sm" :aria-disabled="draftPending">
                 <RiEqualizerLine aria-hidden="true" />
                 {{ queryPending ? '正在查询…' : '开始分析' }}
               </UiButton>
               <UiButton
-                type="button" variant="outline" :aria-disabled="queryPending || restoring"
-                class="aria-disabled:opacity-50" @click="resetDraft"
+                type="button" variant="outline" size="sm" :aria-disabled="queryPending || restoring"
+                @click="resetDraft"
               >重置草稿</UiButton>
             </div>
-            <p id="recruit-axis-help" class="col-span-2 text-xs leading-5 text-muted-foreground @5xl:col-span-1 @5xl:pt-[22px]">
-              两轴须不同<span class="hidden @5xl:block">另可选经验折算值</span>
-            </p>
           </div>
         </UiCollapsibleContent>
       </UiCollapsible>
@@ -462,111 +466,218 @@ onMounted(async () => {
       </div>
     </form>
 
-    <div v-if="queryPending || summary" class="grid grid-cols-3 gap-2 sm:gap-3" aria-label="已应用条件的核心指标">
-      <UiCard
-        v-for="metric in metrics" :key="metric.label"
-        class="min-w-0 gap-0 rounded-lg border py-0 shadow-none ring-0"
-      >
-        <UiCardContent class="relative min-h-[74px] space-y-1 p-2.5 sm:px-3.5">
-          <h2 class="text-xs font-medium text-muted-foreground">{{ metric.label }}</h2>
-          <component :is="metric.icon" class="absolute top-3 right-3.5 hidden size-4 text-accent-data-foreground @3xl:block" aria-hidden="true" />
-          <UiSkeleton v-if="queryPending" class="h-7 w-2/3" />
-          <div v-else class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p class="break-all font-mono text-xl font-semibold tabular-nums sm:text-2xl">
-              {{ metric.value == null ? '—' : number.format(metric.value) }}<span v-if="metric.value != null">{{ metric.unit }}</span>
-            </p>
-            <p class="min-w-0 text-xs leading-4 text-muted-foreground" :class="{ 'hidden @2xl:block': !metric.unit }">{{ metric.note }}</p>
-          </div>
-        </UiCardContent>
-      </UiCard>
+    <div
+      v-if="queryPending || summary"
+      class="grid min-w-0 grid-cols-3 divide-x rounded-lg border bg-card"
+      aria-label="已应用条件的核心指标"
+    >
+      <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-3 py-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-[11px] font-medium text-muted-foreground">{{ metric.label }}</h2>
+          <component :is="metric.icon" class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
+        </div>
+        <UiSkeleton v-if="queryPending" class="mt-1 h-6 w-2/3" />
+        <p v-else class="break-all font-mono text-xl font-semibold leading-7 tabular-nums">
+          {{ metric.value == null ? '—' : number.format(metric.value) }}<span v-if="metric.value != null" class="text-xs font-normal">{{ metric.unit }}</span>
+        </p>
+        <p class="truncate text-[10px] text-muted-foreground" :title="metric.note ?? undefined">{{ metric.note }}</p>
+      </div>
     </div>
 
-    <section class="min-w-0 rounded-lg border bg-card" :aria-busy="queryPending" aria-labelledby="sample-analysis-title">
-      <header class="px-4 pt-3">
-        <h2 id="sample-analysis-title" ref="analysisTitle" tabindex="-1" class="flex items-center gap-2 text-base font-semibold">
-          <RiLineChartLine class="size-4 shrink-0 text-accent-data-foreground" aria-hidden="true" />
-          {{ applied ? `${axesScope(applied)}分布` : '职位样本分析' }}
-        </h2>
-        <div v-if="applied" class="mt-1 flex flex-wrap items-center gap-x-3">
-          <p class="min-w-0 break-words text-xs text-muted-foreground">
-            {{ queryFailed ? '上次查询条件' : '已应用' }} {{ conditionScope(applied) }}
-          </p>
-          <UiButton type="button" variant="outline" size="sm" :aria-disabled="queryPending || restoring"
-            class="aria-disabled:opacity-50" @click="clearAndQuery"
-          >清除并重新查询</UiButton>
-        </div>
-      </header>
-      <div v-if="jobsState === 'idle'" role="status" class="space-y-2 px-4 py-8 text-center">
-        <h3 class="text-sm font-medium">选择条件，开始查询</h3>
-        <p class="text-sm text-muted-foreground">在上方选择城市、职位和分析维度，点击「开始分析」查看样本。</p>
-      </div>
-      <div v-else-if="queryPending" role="status" class="space-y-3 p-4">
-        <p class="text-sm text-muted-foreground">正在读取并分析职位样本…</p>
-        <UiSkeleton class="h-44 w-full" />
-      </div>
-      <div v-else-if="queryFailed" class="space-y-3 p-4">
-        <UiAlert variant="destructive" role="alert">
-          <UiAlertTitle>{{ jobsState === 'forbidden' ? '当前账号无权读取招聘分析' : '招聘分析读取失败' }}</UiAlertTitle>
-          <UiAlertDescription>{{
-            jobsState === 'forbidden'
-              ? '请联系管理员确认访问权限。'
-              : '可重试上次条件，或用草稿发起新查询。'
-          }}</UiAlertDescription>
-        </UiAlert>
-        <div class="flex flex-wrap gap-2">
-          <UiButton variant="outline" :aria-disabled="queryPending" @click="retryAnalysis">重试上次条件</UiButton>
+    <UiRadioGroup
+      v-if="mobile && summary && jobs.length && applied"
+      v-model="sampleView"
+      aria-label="样本视图"
+      class="w-auto grid-cols-2 gap-0.5 rounded-md border bg-muted p-0.5"
+    >
+      <label
+        v-for="view in [{ value: 'chart', label: '图表' }, { value: 'details', label: '明细' }]"
+        :key="view.value"
+        class="flex min-h-8 cursor-pointer items-center justify-center rounded-sm text-sm text-muted-foreground has-[[data-state=checked]]:bg-background has-[[data-state=checked]]:text-foreground has-[[data-state=checked]]:font-medium has-focus-visible:ring-2 has-focus-visible:ring-ring"
+      ><UiRadioGroupItem :value="view.value" :aria-label="view.label" class="sr-only" />{{ view.label }}</label>
+    </UiRadioGroup>
+
+    <div class="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] xl:items-stretch">
+      <section
+        v-show="!mobile || sampleView === 'chart'"
+        class="flex min-w-0 flex-col rounded-lg border bg-card xl:h-[21.25rem] xl:overflow-hidden"
+        :aria-busy="queryPending"
+        aria-labelledby="sample-analysis-title"
+      >
+        <header class="flex shrink-0 items-start justify-between gap-2 border-b-[0.5px] border-border/70 px-3 py-2">
+          <div class="min-w-0">
+            <h2 id="sample-analysis-title" ref="analysisTitle" tabindex="-1" class="flex items-center gap-1.5 text-sm font-semibold">
+              <RiLineChartLine class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
+              <span class="truncate">{{ applied ? `${axesScope(applied)}分布` : '职位样本分析' }}</span>
+            </h2>
+            <p v-if="applied" class="truncate text-[11px] text-muted-foreground" :title="conditionScope(applied)">
+              {{ queryFailed ? '上次查询条件' : '已应用' }} {{ conditionScope(applied) }}
+            </p>
+          </div>
           <UiButton
-            v-if="changed" variant="outline" :aria-disabled="draftPending" class="aria-disabled:opacity-50"
-            @click="submitDraft(true)"
-          >按当前草稿查询</UiButton>
+            v-if="applied"
+            type="button" variant="outline" size="sm" class="h-7 shrink-0 px-2 text-xs"
+            :aria-disabled="queryPending || restoring"
+            @click="clearAndQuery"
+          >清除并重新查询</UiButton>
+        </header>
+        <div v-if="jobsState === 'idle'" role="status" class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center">
+          <h3 class="text-sm font-medium">筛选已就绪</h3>
+          <p class="max-w-md text-xs text-muted-foreground">当前使用默认筛选，可直接开始分析，也可先调整城市、职位或分析维度。</p>
+          <UiButton type="button" size="sm" :disabled="draftPending" @click="submitDraft()">
+            <RiLineChartLine aria-hidden="true" />
+            开始分析
+          </UiButton>
+          <p v-if="draftPending" class="text-[11px] text-muted-foreground">
+            {{ restoring ? '正在恢复链接中的查询条件，完成后即可开始分析。' : '正在加载职位选项，完成后即可开始分析。' }}
+          </p>
         </div>
-      </div>
-      <div v-else-if="!jobs.length" role="status" class="space-y-2 px-4 py-8 text-center">
-        <h3 class="text-sm font-medium">暂无匹配的职位样本</h3>
-        <p class="text-sm text-muted-foreground">当前条件没有返回所选维度均有效的样本，可调整城市、职位或分析维度。</p>
-      </div>
-      <template v-else-if="applied">
-        <UiRadioGroup
-          v-if="mobile"
-          v-model="sampleView"
-          aria-label="样本视图"
-          class="mx-4 my-3 w-auto grid-cols-2 gap-0.5 rounded-md border bg-muted p-0.5"
+        <div v-else-if="queryPending" role="status" class="min-h-0 flex-1 space-y-2 p-3">
+          <p class="text-xs text-muted-foreground">正在读取并分析职位样本…</p>
+          <UiSkeleton class="h-40 w-full" />
+        </div>
+        <div v-else-if="queryFailed" class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+          <UiAlert variant="destructive" role="alert">
+            <UiAlertTitle>{{ jobsState === 'forbidden' ? '当前账号无权读取招聘分析' : '招聘分析读取失败' }}</UiAlertTitle>
+            <UiAlertDescription>{{
+              jobsState === 'forbidden'
+                ? '请联系管理员确认访问权限。'
+                : '可重试上次条件，或用草稿发起新查询。'
+            }}</UiAlertDescription>
+          </UiAlert>
+          <div class="flex flex-wrap gap-2">
+            <UiButton size="sm" variant="outline" :aria-disabled="queryPending" @click="retryAnalysis">重试上次条件</UiButton>
+            <UiButton
+              v-if="changed" size="sm" variant="outline" :aria-disabled="draftPending"
+              @click="submitDraft(true)"
+            >按当前草稿查询</UiButton>
+          </div>
+        </div>
+        <div v-else-if="!jobs.length" role="status" class="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-4 py-6 text-center">
+          <h3 class="text-sm font-medium">暂无匹配的职位样本</h3>
+          <p class="max-w-md text-xs text-muted-foreground">当前条件没有返回所选维度均有效的样本，可调整城市、职位或分析维度。</p>
+        </div>
+        <div v-else-if="applied" class="min-h-0 flex-1 overflow-y-auto">
+          <ScatterPlot :jobs="jobs" :x="applied.x" :y="applied.y" />
+        </div>
+      </section>
+
+      <section
+        v-show="!mobile || sampleView === 'chart'"
+        class="@container flex min-w-0 flex-col rounded-lg border bg-card xl:h-[21.25rem] xl:overflow-hidden"
+        aria-labelledby="salary-ranking-title"
+        :aria-busy="rankingPending"
+      >
+        <header class="flex shrink-0 items-center justify-between gap-2 border-b-[0.5px] border-border/70 px-3 py-2">
+          <div class="min-w-0">
+            <h2 id="salary-ranking-title" ref="rankingTitle" tabindex="-1" class="flex scroll-mt-20 items-center gap-1.5 text-sm font-semibold">
+              <RiTrophyLine class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
+              <span class="truncate">全局高薪职位排行</span>
+            </h2>
+            <p class="truncate text-[11px] text-muted-foreground" title="全局口径，独立于上方筛选。职位至少 10 条样本入榜，推荐城市至少 5 条。">
+              全局口径 · 职位 ≥ 10 条 · 推荐城市 ≥ 5 条
+            </p>
+          </div>
+          <div class="flex shrink-0 items-center gap-1">
+            <UiRadioGroup
+              v-model="rankingLimit" aria-label="排行数量" :disabled="rankingPending"
+              class="inline-flex w-auto gap-0.5 rounded-md border bg-muted p-0.5"
+            >
+              <label
+                v-for="count in [5, 10, 20]" :key="count"
+                class="cursor-pointer rounded-sm px-1.5 py-0.5 font-mono text-[11px] has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default"
+              ><UiRadioGroupItem :value="String(count)" :aria-label="`Top ${count}`" class="sr-only" />{{ count }}</label>
+            </UiRadioGroup>
+            <UiButton
+              variant="ghost" size="icon-sm" class="size-7" :aria-disabled="rankingPending" :aria-busy="rankingPending"
+              aria-label="刷新榜单" title="刷新榜单" @click="loadRanking"
+            >
+              <RiRefreshLine :class="{ 'motion-safe:animate-spin': rankingPending }" aria-hidden="true" />
+            </UiButton>
+          </div>
+        </header>
+        <div v-if="rankingPending" role="status" class="min-h-0 flex-1 space-y-2 p-3">
+          <p class="text-xs text-muted-foreground">正在读取薪资排行…</p>
+          <UiSkeleton class="h-32 w-full" />
+        </div>
+        <div v-else-if="rankingState === 'error' || rankingState === 'forbidden'" class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+          <UiAlert variant="destructive" role="alert">
+            <UiAlertTitle>{{ rankingState === 'forbidden' ? '当前账号无权读取薪资排行' : '薪资排行读取失败' }}</UiAlertTitle>
+            <UiAlertDescription>请检查访问权限和服务连接后重试。</UiAlertDescription>
+          </UiAlert>
+          <UiButton size="sm" variant="outline" :aria-disabled="rankingPending" @click="retryRanking">重试薪资排行</UiButton>
+        </div>
+        <div v-else-if="!ranking.length" role="status" class="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-4 py-6 text-center">
+          <h3 class="text-sm font-medium">暂无满足样本量要求的职位排行</h3>
+          <p class="text-xs text-muted-foreground">排行仅统计可解析的 K 薪资样本，可稍后刷新。</p>
+          <UiButton size="sm" variant="outline" :aria-disabled="rankingPending" @click="retryRanking">重新读取排行</UiButton>
+        </div>
+        <div
+          v-else role="region" aria-label="排行结果" tabindex="0"
+          class="min-h-0 flex-1 overflow-auto"
         >
-          <label
-            v-for="view in [{ value: 'chart', label: '图表' }, { value: 'details', label: '明细' }]"
-            :key="view.value"
-            class="flex min-h-9 cursor-pointer items-center justify-center rounded-sm text-sm text-muted-foreground has-[[data-state=checked]]:bg-background has-[[data-state=checked]]:text-foreground has-[[data-state=checked]]:font-medium has-focus-visible:ring-2 has-focus-visible:ring-ring"
-          ><UiRadioGroupItem :value="view.value" :aria-label="view.label" class="sr-only" />{{ view.label }}</label>
-        </UiRadioGroup>
-        <ScatterPlot
-          v-show="!mobile || sampleView === 'chart'"
-          :jobs="jobs" :x="applied.x" :y="applied.y"
-        />
-      </template>
-    </section>
+          <UiTable class="text-xs">
+            <UiTableCaption class="sr-only">按样本平均薪资排序的高薪职位，单位 K</UiTableCaption>
+            <UiTableHeader class="sticky top-0 z-10 bg-muted">
+              <UiTableRow>
+                <UiTableHead class="h-6 w-9 px-2 text-right">#</UiTableHead>
+                <UiTableHead class="h-6 px-2">职位</UiTableHead>
+                <UiTableHead class="h-6 px-2 text-right">均薪</UiTableHead>
+                <UiTableHead class="hidden h-6 px-2 text-right @min-[23rem]:table-cell">区间</UiTableHead>
+                <UiTableHead class="hidden h-6 px-2 @min-[26rem]:table-cell">推荐城市</UiTableHead>
+              </UiTableRow>
+            </UiTableHeader>
+            <UiTableBody>
+              <UiTableRow v-for="(row, index) in ranking" :key="`${row.position}:${index}`">
+                <UiTableCell class="px-2 py-0.5 text-right font-mono tabular-nums text-muted-foreground">{{ String(index + 1).padStart(2, '0') }}</UiTableCell>
+                <UiTableCell class="max-w-40 px-2 py-0.5 font-medium">
+                  <span class="flex min-w-0 items-baseline gap-1">
+                    <span class="truncate" :title="row.position">{{ row.position }}</span>
+                    <span class="shrink-0 font-mono text-[10px] font-normal tabular-nums text-muted-foreground">{{ number.format(row.count) }} 条</span>
+                  </span>
+                </UiTableCell>
+                <UiTableCell class="px-2 py-0.5 text-right font-mono font-semibold tabular-nums text-accent-data-foreground">{{ number.format(row.average) }} K</UiTableCell>
+                <UiTableCell class="hidden px-2 py-0.5 text-right font-mono tabular-nums @min-[23rem]:table-cell">{{ number.format(row.minimum) }}–{{ number.format(row.maximum) }} K</UiTableCell>
+                <UiTableCell class="hidden max-w-36 px-2 py-0.5 @min-[26rem]:table-cell">
+                  <span class="block truncate" :title="`${row.city || '—'}${row.citySalary == null ? '' : ' · ' + number.format(row.citySalary) + ' K'} · ${row.cityCount ?? '—'} 条`">
+                    {{ row.city || '—' }}
+                    <span v-if="row.city" class="font-mono text-[10px] tabular-nums text-muted-foreground">· {{ row.citySalary == null ? '—' : number.format(row.citySalary) + ' K' }}</span>
+                  </span>
+                </UiTableCell>
+              </UiTableRow>
+            </UiTableBody>
+          </UiTable>
+        </div>
+      </section>
+    </div>
 
     <section
       v-if="summary && jobs.length && applied"
       v-show="!mobile || sampleView === 'details'"
-      class="min-w-0 space-y-2.5 rounded-lg border bg-card p-4"
+      class="flex min-w-0 flex-col rounded-lg border bg-card"
       aria-labelledby="job-samples-title"
     >
-      <header>
-        <h2 id="job-samples-title" class="text-base font-semibold">职位样本明细</h2>
-        <p class="mt-1 break-words text-xs text-muted-foreground">
-          已应用 {{ conditionScope(applied) }} · 同名及相同分类码可重复
-        </p>
+      <header class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-[0.5px] border-border/70 px-3 py-2">
+        <div class="flex min-w-0 items-baseline gap-2">
+          <h2 id="job-samples-title" class="shrink-0 text-sm font-semibold">职位样本明细</h2>
+          <p class="truncate text-[11px] text-muted-foreground" :title="`已应用 ${conditionScope(applied)} · 同名及相同分类码可重复`">
+            已应用 {{ conditionScope(applied) }} · 同名及相同分类码可重复
+          </p>
+        </div>
+        <span class="font-mono text-[11px] tabular-nums text-muted-foreground" aria-live="polite">
+          {{ number.format((page - 1) * size + 1) }}–{{ number.format(Math.min(page * size, jobs.length)) }} / {{ number.format(jobs.length) }} 条
+        </span>
       </header>
-      <ul v-if="mobile" role="list" aria-label="当前页职位样本" class="divide-y rounded-md border">
+      <ul v-if="mobile" role="list" aria-label="当前页职位样本" class="divide-y">
         <li v-for="job in visible" :key="job.key">
           <UiButton
             type="button"
             variant="ghost"
             aria-haspopup="dialog"
-            class="h-auto w-full min-w-0 justify-between gap-3 rounded-md px-3 py-2.5 text-start whitespace-normal focus-visible:relative"
+            class="h-auto w-full min-w-0 justify-between gap-3 rounded-none px-3 py-2 text-start whitespace-normal focus-visible:relative"
             @click="showJob(job, $event)"
           >
-            <span class="min-w-0 space-y-1">
+            <span class="min-w-0 space-y-0.5">
               <span class="block font-medium [overflow-wrap:anywhere]">{{ job.positionName || '未提供职位名称' }}</span>
               <span class="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 {{ job.companyName || '未提供公司名称' }} · {{ job.cityName || '—' }}
@@ -588,51 +699,49 @@ onMounted(async () => {
       <div
         v-else
         :key="`${page}:${size}`"
-        class="max-h-50 overflow-auto [&_[data-slot=table-container]]:overflow-visible"
-        role="region" aria-label="当前页职位样本" tabindex="0"
+        class="min-w-0 max-h-[8rem] overflow-auto [scrollbar-gutter:stable]"
       >
         <UiTable class="text-xs">
           <UiTableCaption class="sr-only">招聘职位样本及薪资、学历和经验要求</UiTableCaption>
           <UiTableHeader class="sticky top-0 z-10 bg-muted">
             <UiTableRow>
-              <UiTableHead class="h-7">职位名称</UiTableHead>
-              <UiTableHead class="hidden h-7 @3xl:table-cell">公司名称</UiTableHead>
-              <UiTableHead class="hidden h-7 @xl:table-cell">城市</UiTableHead>
-              <UiTableHead class="h-7">薪资 / 折算</UiTableHead>
-              <UiTableHead class="hidden h-7 @2xl:table-cell">学历</UiTableHead>
-              <UiTableHead class="hidden h-7 @3xl:table-cell">经验</UiTableHead>
-              <UiTableHead class="hidden h-7 @2xl:table-cell">AI 分析来源</UiTableHead>
-              <UiTableHead class="h-7 text-center">操作</UiTableHead>
+              <UiTableHead class="h-7 px-3">职位名称</UiTableHead>
+              <UiTableHead class="hidden h-7 px-2 @4xl:table-cell">公司名称</UiTableHead>
+              <UiTableHead class="hidden h-7 px-2 @2xl:table-cell">城市</UiTableHead>
+              <UiTableHead class="h-7 px-2 text-right">薪资 / 折算</UiTableHead>
+              <UiTableHead class="hidden h-7 px-2 @3xl:table-cell">学历</UiTableHead>
+              <UiTableHead class="hidden h-7 px-2 @4xl:table-cell">经验</UiTableHead>
+              <UiTableHead class="hidden h-7 px-2 @2xl:table-cell">分析状态</UiTableHead>
+              <UiTableHead class="h-7 w-14 px-2 text-center">操作</UiTableHead>
             </UiTableRow>
           </UiTableHeader>
           <UiTableBody>
             <UiTableRow v-for="job in visible" :key="job.key">
-              <UiTableCell class="max-w-48 py-1 whitespace-normal">
+              <UiTableCell class="max-w-64 px-3 py-1 whitespace-nowrap">
                 <UiButton
                   variant="link"
-                  class="h-auto justify-start py-0 px-0 text-start text-xs font-medium whitespace-normal [overflow-wrap:anywhere] text-accent-data-foreground underline underline-offset-2"
+                  class="h-auto max-w-full justify-start truncate py-0 px-0 text-start text-xs font-medium"
+                  :title="job.positionName || undefined"
                   @click="showJob(job, $event)"
                 >{{ job.positionName || '未提供职位名称' }}</UiButton>
-                <p class="mt-1 [overflow-wrap:anywhere] text-muted-foreground @3xl:hidden">{{ job.companyName || '未提供公司名称' }}</p>
-                <p class="mt-1 [overflow-wrap:anywhere] text-muted-foreground @xl:hidden">{{ job.cityName || '—' }}</p>
-                <StatusBadge :tone="analysisStatusTones[job.analysisStatus]" class="mt-1 max-w-full whitespace-normal @2xl:hidden">
+                <p class="truncate text-[10px] text-muted-foreground @4xl:hidden">{{ job.companyName || '未提供公司名称' }} · {{ job.cityName || '—' }}</p>
+                <StatusBadge :tone="analysisStatusTones[job.analysisStatus]" class="mt-0.5 max-w-full whitespace-nowrap @2xl:hidden">
                   {{ analysisStatusLabels[job.analysisStatus] }}
                 </StatusBadge>
               </UiTableCell>
-              <UiTableCell class="hidden max-w-32 py-1 whitespace-normal [overflow-wrap:anywhere] @3xl:table-cell">{{ job.companyName || '—' }}</UiTableCell>
-              <UiTableCell class="hidden max-w-20 py-1 whitespace-normal [overflow-wrap:anywhere] @xl:table-cell">{{ job.cityName || '—' }}</UiTableCell>
-              <UiTableCell class="max-w-28 py-1 whitespace-normal [overflow-wrap:anywhere] font-mono tabular-nums">
-                {{ formatSampleSalary(job.salary) }}
-                <p v-if="job.salaryValue != null" class="text-[11px] text-muted-foreground">{{ number.format(job.salaryValue) }} K</p>
+              <UiTableCell class="hidden max-w-40 truncate px-2 py-1 text-muted-foreground @4xl:table-cell" :title="job.companyName || undefined">{{ job.companyName || '—' }}</UiTableCell>
+              <UiTableCell class="hidden max-w-20 truncate px-2 py-1 @2xl:table-cell" :title="job.cityName || undefined">{{ job.cityName || '—' }}</UiTableCell>
+              <UiTableCell class="max-w-36 truncate px-2 py-1 text-right font-mono tabular-nums" :title="`${formatSampleSalary(job.salary)}${job.salaryValue != null ? ' / ' + number.format(job.salaryValue) + ' K' : ''}`">
+                {{ formatSampleSalary(job.salary) }}<span v-if="job.salaryValue != null" class="text-muted-foreground"> / {{ number.format(job.salaryValue) }} K</span>
               </UiTableCell>
-              <UiTableCell class="hidden py-1 @2xl:table-cell">{{ job.degree || '—' }}</UiTableCell>
-              <UiTableCell class="hidden py-1 @3xl:table-cell">{{ job.experience || '—' }}</UiTableCell>
-              <UiTableCell class="hidden py-1 @2xl:table-cell">
+              <UiTableCell class="hidden max-w-16 truncate px-2 py-1 @3xl:table-cell">{{ job.degree || '—' }}</UiTableCell>
+              <UiTableCell class="hidden max-w-20 truncate px-2 py-1 @4xl:table-cell">{{ job.experience || '—' }}</UiTableCell>
+              <UiTableCell class="hidden px-2 py-1 @2xl:table-cell">
                 <StatusBadge :tone="analysisStatusTones[job.analysisStatus]">{{ analysisStatusLabels[job.analysisStatus] }}</StatusBadge>
               </UiTableCell>
-              <UiTableCell class="py-1 text-center">
+              <UiTableCell class="px-2 py-1 text-center">
                 <UiButton
-                  variant="outline" size="sm" class="h-6 px-2 text-xs"
+                  variant="outline" size="sm" class="h-6 px-2 text-[11px]"
                   :aria-label="`查看${job.positionName || '职位'}详情`"
                   @click="showJob(job, $event)"
                 >详情</UiButton>
@@ -642,11 +751,11 @@ onMounted(async () => {
         </UiTable>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="font-mono text-xs tabular-nums text-muted-foreground" aria-live="polite">
-          {{ number.format((page - 1) * size + 1) }}–{{ number.format(Math.min(page * size, jobs.length)) }} / {{ number.format(jobs.length) }} 条
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-border/70 px-3 py-1.5">
+        <span class="font-mono text-[11px] tabular-nums text-muted-foreground">
+          第 {{ page }} / {{ Math.max(1, Math.ceil(jobs.length / size)) }} 页
         </span>
-        <div class="flex min-w-0 flex-wrap items-center gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
           <UiRadioGroup
             :model-value="size" aria-label="样本每页条数"
             class="inline-flex w-auto gap-0.5 rounded-md border bg-muted p-0.5"
@@ -654,7 +763,7 @@ onMounted(async () => {
           >
             <label
               v-for="count in samplePageSizes" :key="count"
-              class="cursor-pointer rounded-sm px-2.5 py-1 font-mono text-xs tabular-nums has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring"
+              class="cursor-pointer rounded-sm px-2 py-0.5 font-mono text-[11px] tabular-nums has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring"
             ><UiRadioGroupItem :value="count" :aria-label="String(count)" class="sr-only" />{{ count }}</label>
           </UiRadioGroup>
           <UiPagination
@@ -667,6 +776,7 @@ onMounted(async () => {
                 <UiPaginationItem
                   v-if="item.type === 'page'" :value="item.value" :is-active="item.value === page"
                   :aria-label="`第 ${item.value} 页`" :aria-current="item.value === page ? 'page' : undefined" size="icon-sm"
+                  class="font-mono tabular-nums"
                 >{{ item.value }}</UiPaginationItem>
                 <UiPaginationEllipsis v-else />
               </template>
@@ -674,98 +784,6 @@ onMounted(async () => {
             </UiPaginationContent>
           </UiPagination>
         </div>
-      </div>
-    </section>
-
-    <section
-      class="min-w-0 space-y-2.5 rounded-lg border bg-card p-4"
-      aria-labelledby="salary-ranking-title" :aria-busy="rankingPending"
-    >
-      <header class="flex flex-wrap items-start justify-between gap-2">
-        <div class="space-y-1">
-          <h2 id="salary-ranking-title" ref="rankingTitle" tabindex="-1" class="flex scroll-mt-20 items-center gap-2 text-base font-semibold">
-            <RiTrophyLine class="size-4 shrink-0 text-accent-data-foreground" aria-hidden="true" />
-            全局高薪职位排行
-          </h2>
-          <p class="text-xs leading-5 text-muted-foreground">
-            全局口径，独立于上方筛选。职位至少 10 条样本入榜，推荐城市至少 5 条。
-          </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <UiRadioGroup
-            v-model="rankingLimit" aria-label="排行数量" :disabled="rankingPending"
-            class="inline-flex w-auto gap-0.5 rounded-md border bg-muted p-0.5"
-          >
-            <label
-              v-for="count in [5, 10, 20]" :key="count"
-              class="cursor-pointer rounded-sm px-2.5 py-1 font-mono text-xs has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default"
-            ><UiRadioGroupItem :value="String(count)" :aria-label="`Top ${count}`" class="sr-only" />Top {{ count }}</label>
-          </UiRadioGroup>
-          <UiButton variant="outline" size="sm" :aria-disabled="rankingPending" class="aria-disabled:opacity-50" @click="loadRanking">
-            <RiRefreshLine :class="{ 'motion-safe:animate-spin': rankingPending }" aria-hidden="true" />
-            {{ rankingPending ? '正在刷新…' : '刷新榜单' }}
-          </UiButton>
-        </div>
-      </header>
-      <div v-if="rankingPending" role="status" class="space-y-2">
-        <p class="text-sm text-muted-foreground">正在读取薪资排行…</p>
-        <UiSkeleton class="h-32 w-full" />
-      </div>
-      <div v-else-if="rankingState === 'error' || rankingState === 'forbidden'" class="space-y-2">
-        <UiAlert variant="destructive" role="alert">
-          <UiAlertTitle>{{ rankingState === 'forbidden' ? '当前账号无权读取薪资排行' : '薪资排行读取失败' }}</UiAlertTitle>
-          <UiAlertDescription>请检查访问权限和服务连接后重试。</UiAlertDescription>
-        </UiAlert>
-        <UiButton variant="outline" :aria-disabled="rankingPending" @click="retryRanking">重试薪资排行</UiButton>
-      </div>
-      <div v-else-if="!ranking.length" role="status" class="space-y-2 px-4 py-6 text-center">
-        <h3 class="text-sm font-medium">暂无满足样本量要求的职位排行</h3>
-        <p class="text-sm text-muted-foreground">排行仅统计可解析的 K 薪资样本，可稍后刷新。</p>
-        <UiButton variant="outline" :aria-disabled="rankingPending" @click="retryRanking">重新读取排行</UiButton>
-      </div>
-      <div
-        v-else role="region" aria-label="排行结果" tabindex="0"
-        class="max-h-50 overflow-auto [&_[data-slot=table-container]]:overflow-visible"
-      >
-        <UiTable class="text-xs">
-          <UiTableCaption class="sr-only">按样本平均薪资排序的高薪职位，单位 K</UiTableCaption>
-          <UiTableHeader class="sticky top-0 z-10 bg-muted">
-            <UiTableRow>
-              <UiTableHead class="h-7 w-14">排名</UiTableHead>
-              <UiTableHead class="h-7">职位</UiTableHead>
-              <UiTableHead class="hidden h-7 @2xl:table-cell">样本数</UiTableHead>
-              <UiTableHead class="h-7">均薪</UiTableHead>
-              <UiTableHead class="hidden h-7 @2xl:table-cell">最低–最高</UiTableHead>
-              <UiTableHead class="hidden h-7 @2xl:table-cell">推荐城市 / 城市均薪 / 样本</UiTableHead>
-            </UiTableRow>
-          </UiTableHeader>
-          <UiTableBody>
-            <UiTableRow v-for="(row, index) in ranking" :key="`${row.position}:${index}`">
-              <UiTableCell class="py-1 font-mono tabular-nums text-muted-foreground">{{ String(index + 1).padStart(2, '0') }}</UiTableCell>
-              <UiTableCell class="py-1 font-medium whitespace-normal [overflow-wrap:anywhere]">
-                {{ row.position }}
-                <p class="mt-0.5 text-muted-foreground @2xl:hidden">
-                  {{ number.format(row.count) }} 条 · {{ number.format(row.minimum) }}–{{ number.format(row.maximum) }} K
-                </p>
-                <p class="mt-0.5 text-muted-foreground @2xl:hidden">
-                  推荐城市 {{ row.city || '—' }}
-                  <template v-if="row.city">
-                    · {{ row.citySalary == null ? '—' : number.format(row.citySalary) + ' K' }} · {{ row.cityCount ?? '—' }} 条
-                  </template>
-                </p>
-              </UiTableCell>
-              <UiTableCell class="hidden py-1 font-mono tabular-nums @2xl:table-cell">{{ number.format(row.count) }}</UiTableCell>
-              <UiTableCell class="py-1 font-mono font-semibold tabular-nums text-accent-data-foreground">{{ number.format(row.average) }} K</UiTableCell>
-              <UiTableCell class="hidden py-1 font-mono tabular-nums @2xl:table-cell">{{ number.format(row.minimum) }}–{{ number.format(row.maximum) }} K</UiTableCell>
-              <UiTableCell class="hidden py-1 whitespace-normal [overflow-wrap:anywhere] @2xl:table-cell">
-                {{ row.city || '—' }}
-                <span v-if="row.city" class="ml-2 font-mono tabular-nums text-muted-foreground">
-                  · {{ row.citySalary == null ? '—' : number.format(row.citySalary) + ' K' }} · {{ row.cityCount ?? '—' }} 条
-                </span>
-              </UiTableCell>
-            </UiTableRow>
-          </UiTableBody>
-        </UiTable>
       </div>
     </section>
 

@@ -218,6 +218,11 @@ test('mobile navigation focuses main, restores history, and preserves anchors an
   await page.goto(origin + '/console/logs')
   await page.getByRole('heading', { name: '访问时间热力图' }).waitFor()
   await atTopWithMainFocused()
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle),
+    'none',
+    'main content must not paint a focus ring',
+  )
   await screenshot(page, 'mobile-logs-entry')
   await page.waitForFunction(() => document.documentElement.scrollHeight - innerHeight > 900)
   const oldScroll = await page.evaluate(() => {

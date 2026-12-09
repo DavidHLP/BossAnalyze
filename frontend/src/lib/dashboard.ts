@@ -119,11 +119,19 @@ export function dashboardSnapshot(value: unknown): DashboardSnapshot | null {
 }
 
 export function snapshotTime(value: string) {
+  const text = value.trim()
   // A zone-less LocalDateTime is server wall time; do not invent its timezone.
-  if (!/(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(value.trim())) {
-    return `${value.replace('T', ' ')}（服务端时间，时区未提供）`
+  if (!/(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(text)) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)/.exec(text)
+    return match
+      ? `${Number(match[1])}年${Number(match[2])}月${Number(match[3])}日 ${match[4]}（服务端时间）`
+      : text
   }
-  return `${new Date(value).toISOString().replace('T', ' ')}（UTC）`
+  const stamp = new Date(text)
+  if (!Number.isFinite(stamp.getTime())) return text
+  const [date, time] = stamp.toISOString().split('T')
+  const [year, month, day] = date!.split('-').map(Number)
+  return `${year}年${month}月${day}日 ${time!.slice(0, 8)}（协调世界时）`
 }
 
 export function peakVisits(hours: CountRow[]) {

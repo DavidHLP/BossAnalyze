@@ -6,6 +6,7 @@ import {
   userPage,
   userRoles,
   userDraft,
+  userTime,
   userErrors,
   userPayload,
   userSaveError,
@@ -28,6 +29,12 @@ test('pagination adapts page boundaries to the existing SQL offset contract', ()
     Array.from({ length: 30 }, (_, index) => index),
   )
   assert.throws(() => userPageNumber(0, 10))
+})
+
+test('user dates keep zone-less server values without a timezone shift', () => {
+  assert.equal(userTime('2026-10-30'), '2026年10月30日')
+  assert.equal(userTime('2026-10-30T10:00:00'), '2026年10月30日 10:00:00')
+  assert.equal(userTime(''), '—')
 })
 
 test('read normalization drops password, avatar and unknown fields and accepts a genuine empty page', () => {

@@ -144,7 +144,7 @@ async function submit() {
           会话已失效，请重新登录。
         </p>
 
-        <UiButton type="submit" size="lg" class="w-full aria-disabled:opacity-50" :aria-disabled="pending">
+        <UiButton type="submit" size="lg" class="w-full" :aria-disabled="pending">
           {{ action === 'login' ? '正在登录…' : '登录' }}
         </UiButton>
         <p class="text-center text-sm text-muted-foreground">
@@ -159,7 +159,7 @@ async function submit() {
       <UiButton
         type="button"
         variant="outline"
-        class="w-full aria-disabled:opacity-50"
+        class="w-full"
         :aria-disabled="pending"
         @click="retrySession"
       >

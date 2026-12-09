@@ -55,7 +55,7 @@ function choose(value: unknown) {
     >
       <UiRadioGroupItem :value="option.value" :disabled="option.disabled" class="shrink-0" />
       <span>{{ option.label }}</span>
-      <StatusBadge v-if="option.statusLabel" tone="warning" class="shrink-0">{{ option.statusLabel }}</StatusBadge>
+      <StatusBadge v-if="option.statusLabel" tone="neutral" class="shrink-0">{{ option.statusLabel }}</StatusBadge>
     </label>
   </UiRadioGroup>
   <UiCombobox
@@ -90,7 +90,7 @@ function choose(value: unknown) {
           :text-value="optionLabel(option)"
         >
           <span class="min-w-0 break-all">{{ option.label }}</span>
-          <StatusBadge v-if="option.statusLabel" tone="warning" class="shrink-0">{{ option.statusLabel }}</StatusBadge>
+          <StatusBadge v-if="option.statusLabel" tone="neutral" class="shrink-0">{{ option.statusLabel }}</StatusBadge>
         </UiComboboxItem></UiComboboxViewport
       ></UiComboboxList
     >

@@ -24,11 +24,6 @@ const yTicks = computed(() => {
     max * (intervals - index) / intervals,
   )
 })
-const detailColumns = computed(() => {
-  if (rows.value.length < 2) return [rows.value]
-  const midpoint = Math.ceil(rows.value.length / 2)
-  return [rows.value.slice(0, midpoint), rows.value.slice(midpoint)]
-})
 const xTicks = computed(() => {
   const last = rows.value.length - 1
   const intervals = Math.max(1, Math.min(6, last))
@@ -72,25 +67,26 @@ function moveSelection(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <UiCard class="min-w-0 gap-3 py-4">
-    <UiCardHeader class="flex flex-wrap items-start justify-between gap-3">
-      <div class="space-y-1">
-        <h2 class="text-lg font-semibold">访问趋势</h2>
-        <UiCardDescription>最近 24 个有记录的小时桶 · 缺小时不补零</UiCardDescription>
+  <UiCard class="min-w-0 gap-2 py-2">
+    <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+        <h2 class="text-base font-semibold">访问趋势</h2>
+        <UiCardDescription class="text-xs">最近 24 个有记录的小时桶 · 缺小时不补零</UiCardDescription>
       </div>
       <div
         v-if="active"
-        class="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md bg-accent-data-surface px-3 py-2 text-xs text-accent-data-foreground"
+        class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-md bg-accent-data-surface px-2 py-1 text-xs text-accent-data-foreground"
         aria-live="polite"
       >
         <span>已选中</span>
-        <span class="font-mono tabular-nums">{{ active.label }} 时</span>
+        <span class="font-mono tabular-nums">{{ active.label }}:00</span>
         <span><strong class="font-mono tabular-nums">{{ number.format(active.count) }}</strong> 次访问</span>
+        <span><strong class="font-mono tabular-nums">{{ formatPercentage(visitShare(active.count, peak)) }}</strong> 占峰值</span>
       </div>
     </UiCardHeader>
-    <UiCardContent>
+    <UiCardContent class="px-4">
       <template v-if="active">
-        <label class="mb-4 flex flex-col gap-1 text-sm sm:hidden">
+        <label class="mb-2 flex flex-col gap-1 text-sm sm:hidden">
           选择趋势时段
           <select
             :value="active.label"
@@ -104,9 +100,9 @@ function moveSelection(event: KeyboardEvent, index: number) {
             </optgroup>
           </select>
         </label>
-        <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3">
+        <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">
           <div
-            class="flex flex-col text-right font-mono text-[0.6875rem] tabular-nums text-muted-foreground"
+            class="flex flex-col text-right font-mono text-xs tabular-nums text-muted-foreground"
             :class="peak ? 'justify-between' : 'justify-end'"
             aria-hidden="true"
           >
@@ -124,7 +120,7 @@ function moveSelection(event: KeyboardEvent, index: number) {
             </div>
             <div
               ref="bars"
-              class="relative flex h-28 items-end gap-0.5 sm:gap-1 lg:gap-2"
+              class="relative flex h-24 items-end gap-0.5 sm:gap-1 lg:gap-2"
               role="radiogroup"
               aria-label="每小时访问量"
             >
@@ -151,12 +147,12 @@ function moveSelection(event: KeyboardEvent, index: number) {
                   ]"
                   :style="{ height: `${visitShare(row.count, peak) ?? 0}%` }"
                 />
-                <span v-if="active.label === row.label" aria-hidden="true" class="absolute -bottom-1 h-0.5 w-2/3 max-w-7 rounded-full bg-accent-data" />
+                <span v-if="active.label === row.label" aria-hidden="true" class="absolute -bottom-1 h-0.5 w-2/3 max-w-7 bg-accent-data" />
               </button>
             </div>
           </div>
           <div
-            class="col-start-2 grid font-mono text-[0.6875rem] leading-tight tabular-nums text-muted-foreground"
+            class="col-start-2 grid font-mono text-xs leading-tight tabular-nums text-muted-foreground"
             :style="{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }"
             aria-hidden="true"
           >
@@ -176,34 +172,40 @@ function moveSelection(event: KeyboardEvent, index: number) {
           </div>
         </div>
 
-        <details open class="mt-3 border-t pt-2 text-sm">
-          <summary class="w-fit cursor-pointer rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+        <details class="mt-2 border-t pt-1 text-sm">
+          <summary class="min-h-7 w-fit cursor-pointer rounded-sm py-1 text-xs font-semibold marker:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             小时明细
-            <span class="ml-2 text-xs font-normal text-muted-foreground">
-              悬停、聚焦或点击柱条可查看读数。
+            <span class="ml-2 font-normal text-muted-foreground">
+              {{ rows.length }} 个时段 · 展开后点击行同步选中柱条
             </span>
           </summary>
-          <div class="mt-2 grid min-w-0 gap-2 xl:grid-cols-2 xl:gap-4">
-            <UiTable v-for="(column, index) in detailColumns" :key="index">
-              <UiTableCaption class="sr-only">小时明细 {{ index + 1 }}</UiTableCaption>
+          <div class="mt-2 max-h-72 overflow-auto border-t">
+            <UiTable class="text-[13px]">
+              <UiTableCaption class="sr-only">最近 {{ rows.length }} 个有记录小时桶的访问明细</UiTableCaption>
               <UiTableHeader>
                 <UiTableRow class="bg-muted/50">
-                  <UiTableHead class="h-auto py-1 text-xs">小时</UiTableHead>
-                  <UiTableHead class="h-auto py-1 text-right text-xs">访问次数</UiTableHead>
-                  <UiTableHead class="h-auto py-1 text-right text-xs">占峰值比</UiTableHead>
+                  <UiTableHead class="h-auto py-1.5 text-[13px]">时段</UiTableHead>
+                  <UiTableHead class="h-auto py-1.5 text-right text-[13px]">访问次数</UiTableHead>
+                  <UiTableHead class="h-auto py-1.5 text-right text-[13px]">占峰值比</UiTableHead>
                 </UiTableRow>
               </UiTableHeader>
               <UiTableBody>
                 <UiTableRow
-                  v-for="row in column"
+                  v-for="row in rows"
                   :key="row.label"
+                  tabindex="0"
+                  :aria-current="active.label === row.label ? 'true' : undefined"
+                  class="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                   :class="{ 'bg-accent-data-surface font-semibold text-accent-data-foreground': active.label === row.label }"
+                  @click="selected = row.label"
+                  @keydown.enter.prevent="selected = row.label"
+                  @keydown.space.prevent="selected = row.label"
                 >
-                  <UiTableCell class="py-0.5 font-mono text-xs tabular-nums">{{ row.label }}:00</UiTableCell>
-                  <UiTableCell class="py-0.5 text-right font-mono text-xs tabular-nums">
+                  <UiTableCell class="py-1 font-mono text-[13px] tabular-nums">{{ row.label }}:00</UiTableCell>
+                  <UiTableCell class="py-1 text-right font-mono text-[13px] tabular-nums">
                     {{ number.format(row.count) }}
                   </UiTableCell>
-                  <UiTableCell class="py-0.5 text-right font-mono text-xs tabular-nums">
+                  <UiTableCell class="py-1 text-right font-mono text-[13px] tabular-nums">
                     {{ formatPercentage(visitShare(row.count, peak)) }}
                   </UiTableCell>
                 </UiTableRow>
