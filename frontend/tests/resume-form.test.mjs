@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { parseResumeForm, renderResumeForm, resumeFormValues } from '../src/lib/resume-form.ts'
 
 const source = [
@@ -161,4 +162,120 @@ test('an empty form and empty additions do not create sections', () => {
   const values = resumeFormValues(doc)
   values.work.push({ period: '', company: '', role: '', details: '' })
   assert.equal(renderResumeForm(doc, values), '# 标题\n')
+})
+
+const profile = `# 合成姓名
+
+// 软件工程师
+
+城市: 合成城 / 24岁
+电话: 13900000000
+邮箱: [candidate@example.invalid](mailto:candidate@example.invalid)
+微信: synthetic_wechat`
+
+const internship = `## 实习经历
+
+### 合成公司｜开发实习生（甲 · 乙）
+
+// 2024.01 - 2024.06
+
+- **职责**：保留 [链接](https://example.invalid/work)。`
+
+const education = `## 教育背景与竞赛
+
+### 合成大学｜计算机科学｜本科（GPA 3.5/4.0）｜前 10%
+
+// 2020.09 - 2024.06
+
+- 合成竞赛：一等奖。`
+
+const liveSource = [profile, internship, education, '## 专业技能\n\n| 方向 | 内容 |'].join('\n\n')
+
+test('the reported resume fixture opens with all three form sections and a clean Markdown draft', () => {
+  const fixture = readFileSync(new URL('./fixtures/resumes/fullstack.md', import.meta.url), 'utf8')
+  const doc = parseResumeForm(fixture)
+  const values = resumeFormValues(doc)
+  assert.ok(Object.values(values.basics).every(Boolean))
+  assert.equal(values.education.length, 1)
+  assert.equal(values.work.length, 1)
+  assert.equal(renderResumeForm(doc, values), fixture)
+
+  values.basics.name = '合成新姓名'
+  const edited = renderResumeForm(doc, values)
+  const expected = fixture.split('\n')
+  expected[0] = '# 合成新姓名'
+  assert.equal(edited, expected.join('\n'))
+  assert.equal(parseResumeForm(edited).values.basics.name, '合成新姓名')
+  assert.equal(parseResumeForm(edited).values.work.length, 1)
+})
+
+test('form edits replace only their source fields and advanced Markdown edits reappear in the form', () => {
+  const source = liveSource.replaceAll('\n', '\r\n')
+  const doc = parseResumeForm(source)
+  const values = resumeFormValues(doc)
+  assert.deepEqual(values.basics, {
+    name: '合成姓名', objective: '软件工程师', city: '合成城', phone: '13900000000', email: 'candidate@example.invalid',
+  })
+  assert.deepEqual(values.education, [{ school: '合成大学', major: '计算机科学', degree: '本科',
+    period: '2020.09 - 2024.06', details: '合成竞赛：一等奖。' }])
+  assert.deepEqual(values.work, [{ company: '合成公司', role: '开发实习生',
+    period: '2024.01 - 2024.06', details: '**职责**：保留 [链接](https://example.invalid/work)。' }])
+
+  values.basics.city = '新城市'
+  values.basics.email = 'new@example.invalid'
+  values.work[0].company = '新公司'
+  values.education[0].degree = '硕士'
+  const rendered = renderResumeForm(doc, values)
+  assert.equal(rendered, source.replace('合成城', '新城市').replaceAll('candidate@', 'new@')
+    .replace('合成公司', '新公司').replace('本科', '硕士'))
+  assert.deepEqual(parseResumeForm(rendered).values, values)
+  const advanced = rendered.replace('软件工程师', '后端工程师')
+  const reopened = parseResumeForm(advanced)
+  assert.equal(reopened.values.basics.objective, '后端工程师')
+  assert.equal(renderResumeForm(reopened, resumeFormValues(reopened)), advanced)
+})
+
+test('duplicate headings protect both versions even if only one contains editable entries', () => {
+  const duplicate = liveSource + '\n\n## 教育背景与竞赛\n> 自定义竞赛记录'
+  const doc = parseResumeForm(duplicate)
+  const values = resumeFormValues(doc)
+  assert.deepEqual(doc.duplicateSections, ['education'])
+  assert.deepEqual(values.education, [])
+  values.education.push({ school: '忽略', major: '', degree: '', period: '', details: '' })
+  values.basics.name = '合成新姓名'
+  assert.equal(renderResumeForm(doc, values), duplicate.replace('# 合成姓名', '# 合成新姓名'))
+})
+
+test('adding or removing an education entry leaves custom content in place', () => {
+  const contest = '## 教育背景与竞赛\n> 原样保留的竞赛记录'
+  const doc = parseResumeForm(contest)
+  const entry = { school: '新大学', major: '新闻', degree: '本科', period: '2020.01 - 2024.06', details: '' }
+  const added = resumeFormValues(doc)
+  added.education.push(entry)
+  const updated = renderResumeForm(doc, added)
+  assert.ok(updated.startsWith(contest + '\n\n### '))
+  const reopened = parseResumeForm(updated)
+  assert.deepEqual(reopened.values.education, [entry])
+  const removed = resumeFormValues(reopened)
+  removed.education.pop()
+  assert.equal(renderResumeForm(reopened, removed).trimEnd(), contest)
+})
+
+test('a custom email link stays in Markdown when editing nearby profile fields', () => {
+  const linked = profile.replace('[candidate@example.invalid]', '[写信给我]')
+  const doc = parseResumeForm(linked)
+  assert.equal(doc.readonlyEmail, true)
+  const values = resumeFormValues(doc)
+  values.basics.email = 'edit@example.invalid'
+  values.basics.city = '新城市'
+  assert.equal(renderResumeForm(doc, values), linked.replace('合成城', '新城市'))
+})
+
+test('fields written inside a code example stay raw when editing a canonical section', () => {
+  const source = ['## 个人信息', '- 姓名：原名', '', '```md', '邮箱：example@example.invalid', '', '```', '- 城市：上海'].join('\r\n')
+  const doc = parseResumeForm(source)
+  const values = resumeFormValues(doc)
+  assert.equal(values.basics.email, '')
+  values.basics.name = '新名'
+  assert.equal(renderResumeForm(doc, values), source.replace('原名', '新名'))
 })

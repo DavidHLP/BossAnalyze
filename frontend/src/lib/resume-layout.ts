@@ -14,11 +14,11 @@ export type ResumeLayoutNode =
   | { kind: 'chips'; label: string; items: ResumeInline[][] }
   | { kind: 'block'; block: PreviewBlock }
 
-const contactPattern = /^(城市|电话|邮箱|微信|GitHub|博客)\s*[:：]\s*/
+export const resumeContactPattern = /^(城市|电话|邮箱|微信|GitHub|博客)\s*[:：]\s*/
 const chipsPattern = /^(技术栈)\s*[:：]\s*/
-const markerPattern = /^\/\/[ \t]*/
+export const resumeMarkerPattern = /^\/\/[ \t]*/
 // Accept the resume "YYYY.MM - YYYY.MM" range or the open-ended "YYYY.MM - 至今".
-const entryDatePattern = /^(?:(?:19|20)\d{2}\.\d{1,2}\s*[-–—~至]\s*(?:(?:19|20)\d{2}\.\d{1,2}|至今|今)|至今)$/
+export const resumeEntryDatePattern = /^(?:(?:19|20)\d{2}\.\d{1,2}\s*[-–—~至]\s*(?:(?:19|20)\d{2}\.\d{1,2}|至今|今)|至今)$/
 
 function inlineText(tokens: readonly ResumeInline[]): string {
   return tokens.map(token => token.kind === 'math' ? token.raw : token.text).join('')
@@ -35,12 +35,12 @@ function inlinePrefix(tokens: ResumeInline[], pattern: RegExp) {
 }
 
 function marker(inline: ResumeInline[]): ResumeInline[] | null {
-  const value = inlinePrefix(inline, markerPattern)?.value
+  const value = inlinePrefix(inline, resumeMarkerPattern)?.value
   return value?.length ? value : null
 }
 
 function contactField(inline: ResumeInline[]): ResumeContactField | null {
-  const prefix = inlinePrefix(inline, contactPattern)
+  const prefix = inlinePrefix(inline, resumeContactPattern)
   return prefix ? { label: prefix.match[1]!, value: prefix.value } : null
 }
 
@@ -112,7 +112,7 @@ export function resumeLayout(blocks: readonly PreviewBlock[]): ResumeLayoutNode[
       if (next?.kind === 'text') {
         const following = marker(next.inline)
         if (following) {
-          if (entryDatePattern.test(inlineText(following).trim())) {
+          if (resumeEntryDatePattern.test(inlineText(following).trim())) {
             entry.date = following
           } else {
             entry.tag = following

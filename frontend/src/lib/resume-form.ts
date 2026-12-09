@@ -1,3 +1,8 @@
+import {
+  readResumeHeadingEntries, readResumeProfile,
+  type ResumeSourceEdit, type ResumeSourceLine,
+} from './resume-form-markdown.ts'
+
 const BASIC_KEYS = new Map<string, keyof ResumeBasics>([
   ['姓名', 'name'], ['名字', 'name'], ['name', 'name'],
   ['电话', 'phone'], ['手机', 'phone'], ['手机号', 'phone'], ['联系电话', 'phone'], ['phone', 'phone'],
@@ -60,20 +65,24 @@ export interface ResumeFormValues {
 
 interface SectionSlot {
   kind: ResumeFormSection
-  heading: string
-  body: string[]
-  data: ResumeBasics | ResumeEducationEntry[] | ResumeWorkEntry[]
-  extras: string[]
+  edits: (values: ResumeFormValues) => ResumeSourceEdit[]
 }
 
-type FormPart = { type: 'raw'; lines: string[] } | { type: 'section'; slot: SectionSlot }
+const sourceEntryIndex = Symbol('resume form entry index')
+type IndexedEntry = (ResumeEducationEntry | ResumeWorkEntry) & { [sourceEntryIndex]?: number }
+
+function formEntry<T extends IndexedEntry>(entry: T, index: number): T {
+  // Keep each surviving row attached to its original Markdown after other rows are removed.
+  return Object.defineProperty({ ...entry }, sourceEntryIndex, { value: index })
+}
 
 export interface ResumeFormDocument {
   source: string
   eol: string
   values: ResumeFormValues
   duplicateSections: ResumeFormSection[]
-  parts: FormPart[]
+  readonlyEmail: boolean
+  slots: SectionSlot[]
 }
 
 export function emptyResumeBasics(): ResumeBasics {
@@ -83,8 +92,8 @@ export function emptyResumeBasics(): ResumeBasics {
 export function resumeFormValues(doc: ResumeFormDocument): ResumeFormValues {
   return {
     basics: { ...doc.values.basics },
-    education: doc.values.education.map(entry => ({ ...entry })),
-    work: doc.values.work.map(entry => ({ ...entry })),
+    education: doc.values.education.map(formEntry),
+    work: doc.values.work.map(formEntry),
   }
 }
 
@@ -96,37 +105,31 @@ export function resumeFormSectionKind(label: string): ResumeFormSection | null {
   return null
 }
 
-function parseBasics(body: string[]): { data: ResumeBasics; extras: string[] } {
+function parseBasics(body: ResumeSourceLine[]) {
   const data = emptyResumeBasics()
-  const extras: string[] = []
+  const owned: ResumeSourceLine[] = []
   const seen = new Set<keyof ResumeBasics>()
   for (const line of body) {
-    if (!line.trim()) continue
-    const bullet = line.trim().replace(/^[-*+]\s+/, '')
+    const bullet = line.text.trim().replace(/^[-*+]\s+/, '')
     const match = /^(.*?)[：:]\s*(.*)$/.exec(bullet)
     const rawKey = match?.[1].trim().replace(/^(\*\*|__)(.*)\1$/, '$2').trim() ?? ''
     const field = BASIC_KEYS.get(rawKey.toLowerCase())
     if (match && field && !seen.has(field)) {
       seen.add(field)
       data[field] = match[2].trim()
-    } else {
-      extras.push(line)
+      owned.push(line)
     }
   }
-  return { data, extras }
+  return { data, owned }
 }
 
-function parseEducation(body: string[]): { data: ResumeEducationEntry[]; extras: string[] } {
+function parseEducation(body: ResumeSourceLine[]) {
   const data: ResumeEducationEntry[] = []
-  const extras: string[] = []
+  const owned: ResumeSourceLine[] = []
   let current: ResumeEducationEntry | null = null
   for (const line of body) {
-    if (!line.trim()) continue
-    const bullet = BULLET.exec(line)
-    if (!bullet) {
-      extras.push(line)
-      continue
-    }
+    const bullet = BULLET.exec(line.text)
+    if (!bullet) continue
     const content = bullet[1].trim()
     const segments = content.split('｜')
     if (segments.length === 4) {
@@ -141,23 +144,20 @@ function parseEducation(body: string[]): { data: ResumeEducationEntry[]; extras:
     } else if (current) {
       current.details = current.details ? current.details + '\n' + content : content
     } else {
-      extras.push(line)
-    }
-  }
-  return { data, extras }
-}
-
-function parseWork(body: string[]): { data: ResumeWorkEntry[]; extras: string[] } {
-  const data: ResumeWorkEntry[] = []
-  const extras: string[] = []
-  let current: ResumeWorkEntry | null = null
-  for (const line of body) {
-    if (!line.trim()) continue
-    const bullet = BULLET.exec(line)
-    if (!bullet) {
-      extras.push(line)
       continue
     }
+    owned.push(line)
+  }
+  return { data, owned }
+}
+
+function parseWork(body: ResumeSourceLine[]) {
+  const data: ResumeWorkEntry[] = []
+  const owned: ResumeSourceLine[] = []
+  let current: ResumeWorkEntry | null = null
+  for (const line of body) {
+    const bullet = BULLET.exec(line.text)
+    if (!bullet) continue
     const content = bullet[1].trim()
     const segments = content.split('｜')
     if (segments.length === 3) {
@@ -171,28 +171,37 @@ function parseWork(body: string[]): { data: ResumeWorkEntry[]; extras: string[] 
     } else if (current) {
       current.details = current.details ? current.details + '\n' + content : content
     } else {
-      extras.push(line)
+      continue
     }
+    owned.push(line)
   }
-  return { data, extras }
+  return { data, owned }
 }
 
-function parseSlot(kind: ResumeFormSection, heading: string, body: string[]): SectionSlot {
-  const parsed = kind === 'basics' ? parseBasics(body)
-    : kind === 'education' ? parseEducation(body) : parseWork(body)
-  return { kind, heading, body, data: parsed.data, extras: parsed.extras }
+function sourceLines(markdown: string): ResumeSourceLine[] {
+  const lines: ResumeSourceLine[] = []
+  let start = 0
+  for (const match of markdown.matchAll(/\r\n?|\n/g)) {
+    const end = match.index!
+    lines.push({ text: markdown.slice(start, end), start, end })
+    start = end + match[0].length
+  }
+  lines.push({ text: markdown.slice(start), start, end: markdown.length })
+  return lines
 }
 
 export function parseResumeForm(markdown: string): ResumeFormDocument {
-  const eol = markdown.includes('\r\n') ? '\r\n' : '\n'
-  const lines = markdown.split(/\r?\n/)
-  const headings: { index: number; level: number; label: string; kind: ResumeFormSection | null }[] = []
+  const eol = /\r\n?|\n/.exec(markdown)?.[0] ?? '\n'
+  const lines = sourceLines(markdown)
+  const headings: { index: number; level: number; kind: ResumeFormSection | null; combinedEducation: boolean }[] = []
+  const fenced = new Set<ResumeSourceLine>()
   let fence: string | null = null
   for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]
+    const { text: line } = lines[index]
     const fenceMatch = FENCE.exec(line)
+    if (fence || fenceMatch) fenced.add(lines[index])
     if (fence) {
-      if (fenceMatch && fenceMatch[1][0] === fence[0] && fenceMatch[1].length >= fence.length) fence = null
+      if (fenceMatch && fenceMatch[1][0] === fence[0] && fenceMatch[1].length >= fence.length && !line.slice(fenceMatch[0].length).trim()) fence = null
       continue
     }
     if (fenceMatch) {
@@ -204,56 +213,80 @@ export function parseResumeForm(markdown: string): ResumeFormDocument {
       headings.push({
         index,
         level: heading[1].length,
-        label: heading[2].trim(),
         kind: resumeFormSectionKind(heading[2]),
+        combinedEducation: heading[2].trim() === '教育背景与竞赛',
       })
     }
   }
-
-  const occurrences = new Map<ResumeFormSection, number>()
-  for (const heading of headings) {
-    if (heading.level === 2 && heading.kind) {
-      occurrences.set(heading.kind, (occurrences.get(heading.kind) ?? 0) + 1)
-    }
-  }
-  const duplicateSections = (['basics', 'education', 'work'] as const)
-    .filter(kind => (occurrences.get(kind) ?? 0) > 1)
 
   const values: ResumeFormValues = {
     basics: emptyResumeBasics(),
     education: [],
     work: [],
   }
-  const parts: FormPart[] = []
-  let cursor = 0
+  const slots: SectionSlot[] = []
+  const firstContent = lines.findIndex(line => line.text.trim())
+  const profileEnd = headings.find(heading => heading.index > firstContent)?.index ?? lines.length
+  const profile = readResumeProfile(lines.slice(0, profileEnd), eol)
+  if (profile) {
+    values.basics = profile.data
+    slots.push({ kind: 'basics', edits: next => profile.edits(next.basics) })
+  }
+
   for (let position = 0; position < headings.length; position++) {
     const heading = headings[position]
+    if (heading.level !== 2 || (!heading.kind && !heading.combinedEducation)) continue
+    const kind = heading.kind ?? 'education'
     const end = headings[position + 1]?.index ?? lines.length
-    if (heading.index > cursor) parts.push({ type: 'raw', lines: lines.slice(cursor, heading.index) })
-    if (heading.level === 2 && heading.kind && !duplicateSections.includes(heading.kind)) {
-      const slot = parseSlot(heading.kind, lines[heading.index], lines.slice(heading.index + 1, end))
-      parts.push({ type: 'section', slot })
-      if (heading.kind === 'basics') values.basics = slot.data as ResumeBasics
-      else if (heading.kind === 'education') values.education = slot.data as ResumeEducationEntry[]
-      else values.work = slot.data as ResumeWorkEntry[]
-    } else {
-      parts.push({ type: 'raw', lines: lines.slice(heading.index, end) })
+    const body = lines.slice(heading.index + 1, end).filter(line => !fenced.has(line) && line.text.trim())
+    const parsed = kind === 'basics' ? parseBasics(body) : kind === 'education' ? parseEducation(body) : parseWork(body)
+    if (kind !== 'basics' && (heading.combinedEducation || (Array.isArray(parsed.data) && !parsed.data.length))) {
+      const groups: ResumeSourceLine[][] = []
+      for (let child = position + 1; child < headings.length && headings[child].level > 2; child++) {
+        if (headings[child].level !== 3) continue
+        const start = headings[child].index
+        let next = child + 1
+        while (headings[next] && headings[next].level > 3) next++
+        groups.push(lines.slice(start, headings[next]?.index ?? lines.length))
+        child = next - 1
+      }
+      const introEnd = body.at(-1)?.end ?? lines[heading.index].end
+      const entries = readResumeHeadingEntries(kind, groups, introEnd, eol)
+      if (entries.data.length || heading.combinedEducation) {
+        if (kind === 'education') values.education = entries.data as ResumeEducationEntry[]
+        else values.work = entries.data as ResumeWorkEntry[]
+        slots.push({ kind, edits: next => entries.edits(next[kind], (entry: IndexedEntry) => entry[sourceEntryIndex]) })
+        continue
+      }
     }
-    cursor = end
-  }
-  if (cursor < lines.length) parts.push({ type: 'raw', lines: lines.slice(cursor) })
 
-  return { source: markdown, eol, values, duplicateSections, parts }
+    if (kind === 'basics') values.basics = parsed.data as ResumeBasics
+    else if (kind === 'education') values.education = parsed.data as ResumeEducationEntry[]
+    else values.work = parsed.data as ResumeWorkEntry[]
+    slots.push({ kind, edits(next) {
+      const data = valuesFor(next, kind)
+      if (sameValue(parsed.data, data)) return []
+      const replacement = renderSlot(kind, data)
+      const edits = parsed.owned.map((line, index) => ({ start: line.start, end: line.end, text: replacement[index] ?? '' }))
+      if (replacement.length > parsed.owned.length) {
+        const end = parsed.owned.at(-1)?.end ?? lines[heading.index].end
+        edits.push({ start: end, end, text: eol + replacement.slice(parsed.owned.length).join(eol) })
+      }
+      return edits
+    } })
+  }
+
+  const duplicateSections = (['basics', 'education', 'work'] as const)
+    .filter(kind => (kind === 'basics' && profile?.duplicate) || slots.filter(slot => slot.kind === kind).length > 1)
+  for (const kind of duplicateSections) {
+    if (kind === 'basics') values.basics = emptyResumeBasics()
+    else values[kind] = []
+  }
+  return { source: markdown, eol, values, duplicateSections, readonlyEmail: profile?.readonlyEmail ?? false, slots }
 }
 
 function sameValue(left: unknown, right: unknown) {
   return JSON.stringify(left) === JSON.stringify(right)
-}
-
-function trailingBlanks(lines: string[]) {
-  let count = 0
-  for (let index = lines.length - 1; index >= 0 && !lines[index].trim(); index--) count++
-  return count
 }
 
 function detailLines(details: string) {
@@ -295,11 +328,10 @@ function renderWork(entries: ResumeWorkEntry[]) {
   return lines
 }
 
-function renderSlot(kind: ResumeFormSection, data: SectionSlot['data'] | ResumeFormValues['basics'] | ResumeEducationEntry[] | ResumeWorkEntry[], extras: string[]) {
-  const lines = kind === 'basics' ? renderBasics(data as ResumeBasics)
+function renderSlot(kind: ResumeFormSection, data: ResumeBasics | ResumeEducationEntry[] | ResumeWorkEntry[]) {
+  return kind === 'basics' ? renderBasics(data as ResumeBasics)
     : kind === 'education' ? renderEducation(data as ResumeEducationEntry[])
       : renderWork(data as ResumeWorkEntry[])
-  return [...lines, ...extras]
 }
 
 function valuesFor(values: ResumeFormValues, kind: ResumeFormSection) {
@@ -319,28 +351,28 @@ function hasContent(kind: ResumeFormSection, values: ResumeFormValues) {
 
 function newSection(kind: ResumeFormSection, values: ResumeFormValues, eol: string) {
   const heading = kind === 'basics' ? '## 个人信息' : kind === 'education' ? '## 教育经历' : '## 工作经历'
-  return [heading, ...renderSlot(kind, valuesFor(values, kind), [])].join(eol)
+  return [heading, ...renderSlot(kind, valuesFor(values, kind))].join(eol)
 }
 
 export function renderResumeForm(doc: ResumeFormDocument, values: ResumeFormValues): string {
-  const parts = doc.parts.map(part => {
-    if (part.type === 'raw') return part.lines.join(doc.eol)
-    const { slot } = part
-    if (doc.duplicateSections.includes(slot.kind) || sameValue(slot.data, valuesFor(values, slot.kind))) {
-      return [slot.heading, ...slot.body].join(doc.eol)
-    }
-    const blanks = trailingBlanks(slot.body)
-    return [slot.heading, ...renderSlot(slot.kind, valuesFor(values, slot.kind), slot.extras),
-      ...Array<string>(blanks).fill('')].join(doc.eol)
-  })
-
-  const present = new Set(doc.parts.flatMap(part => part.type === 'section' ? [part.slot.kind] : []))
+  const edits = doc.slots.filter(slot => !doc.duplicateSections.includes(slot.kind))
+    .flatMap(slot => slot.edits(values)).sort((a, b) => a.start - b.start || a.end - b.end)
+  const parts: string[] = []
+  let cursor = 0
+  for (const edit of edits) {
+    parts.push(doc.source.slice(cursor, edit.start), edit.text)
+    cursor = edit.end
+  }
+  parts.push(doc.source.slice(cursor))
+  const present = new Set(doc.slots.map(slot => slot.kind))
   const additions = (['basics', 'education', 'work'] as const)
     .filter(kind => !present.has(kind) && !doc.duplicateSections.includes(kind))
     .filter(kind => hasContent(kind, values))
     .map(kind => newSection(kind, values, doc.eol))
 
-  const out = parts.join(doc.eol)
+  const out = parts.join('')
   if (!additions.length) return out
-  return (out ? out.replace(/(?:\r?\n)+$/, '') + doc.eol + doc.eol : '') + additions.join(doc.eol + doc.eol)
+  const trailing = out.match(/(?:\r\n?|\n)+$/)?.[0].match(/\r\n?|\n/g)?.length ?? 0
+  const separator = out ? doc.eol.repeat(Math.max(0, 2 - trailing)) : ''
+  return out + separator + additions.join(doc.eol + doc.eol)
 }
