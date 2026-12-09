@@ -4,9 +4,10 @@ import { assetMarkdown, resumeHtml } from '../src/lib/resumes.ts'
 
 test('standalone HTML uses the A4 body width and typography in screen and print layouts', () => {
   const html = resumeHtml('简历', '# 姓名\n\n## 经历\n\n### 项目\n\n正文')
-  assert.match(html, /@page\s*\{\s*size:\s*A4;\s*margin:\s*16mm;/)
-  assert.match(html, /\.resume-body\s*\{[^}]*width:\s*178mm;[^}]*font:\s*11pt\/1\.5 /)
-  assert.match(html, /<body><article class="resume-body">\s*<h1>姓名<\/h1>\s*<h2>经历<\/h2>\s*<h3>项目<\/h3>/)
+  assert.match(html, /@page\s*\{\s*size:\s*A4;\s*margin:\s*12mm 11mm;/)
+  assert.match(html, /\.resume-page\s*\{[^}]*width:\s*210mm;[^}]*min-height:\s*297mm;/)
+  assert.match(html, /\.resume-doc\s*\{[^}]*font-size:\s*10\.5pt;[^}]*line-height:\s*15pt;/)
+  assert.match(html, /<body class="resume-page"><article class="resume-doc">\s*<h1 class="resume-name">姓名<\/h1>\s*<h2 class="resume-section">经历<\/h2>\s*<h3 class="resume-entry"><span class="resume-entry-title">项目<\/span><\/h3>/)
   assert.match(html, /break-after:\s*avoid/)
 })
 
@@ -35,7 +36,7 @@ test('HTML embeds only raster data URLs, describes unavailable images, and omits
   assert.doesNotMatch(html, /src="(?:https?:|blob:)/)
 
   const ats = resumeHtml('简历', markdown, undefined, { images, includeImages: false })
-  assert.match(ats, /<h1>姓名<\/h1>/)
+  assert.match(ats, /<h1 class="resume-name">姓名<\/h1>/)
   assert.doesNotMatch(ats, /<(?:img|figure|figcaption)\b|7_missing\.jpg/)
 })
 

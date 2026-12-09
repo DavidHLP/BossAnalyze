@@ -2,24 +2,35 @@
 import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useEventListener, useResizeObserver, useStyleTag } from '@vueuse/core'
 import { loadResumeMath, type ResumeMathEngine } from '@/lib/resume-math'
-import { measureResumePagination, type ResumePagination } from '@/lib/resume-pagination'
-import { resumeCompactClass, resumeLayoutCss, resumePageHeight, resumePageMargin, resumePageWidth } from '@/lib/resume-render'
+import { measureResumePages, type ResumePageMeasurement, type ResumePagination } from '@/lib/resume-pagination'
+import { sliceResumePages, type ResumePage } from '@/lib/resume-pages'
+import { RESUME_DOC_CSS } from '@/lib/resume-doc-style'
+import { resumeLayout } from '@/lib/resume-layout'
+import { resumeCompactClass, resumePageWidth } from '@/lib/resume-render'
 import { resumeThemeAttribute, type ResumeThemeId } from '@/lib/resume-theme'
 import { resumeHasMath, resumePreview } from '@/lib/resumes'
-import MathNode from './MathNode.vue'
-import ResumePreviewInline from './ResumePreviewInline.vue'
+// The alias form keeps the view test harness able to load the SFC outside a browser.
+import ResumeLayoutNode from '@/components/resumes/ResumeLayoutNode.vue'
 
 const props = defineProps<{
   content: string; images?: Record<string, string>; compact?: boolean; estimatePages?: boolean; themeId?: ResumeThemeId
 }>()
 const emit = defineEmits<{ pagination: [result: ResumePagination | null] }>()
 const blocks = computed(() => resumePreview(props.content))
+const layout = computed(() => resumeLayout(blocks.value))
 const textOnly = computed(() => blocks.value.every(block => {
   if (block.kind === 'heading' || block.kind === 'text') return block.inline.every(token => token.kind === 'text')
   return block.kind === 'list' && block.items.every(item => item.every(token => token.kind === 'text'))
 }))
-const article = useTemplateRef('article')
-useStyleTag(resumeLayoutCss, { id: 'resume-layout' })
+const measureDoc = useTemplateRef('measureDoc')
+const measurement = shallowRef<ResumePageMeasurement | null>(null)
+const visiblePages = computed<ResumePage[]>(() => {
+  const result = measurement.value
+  return result
+    ? sliceResumePages(layout.value, result.units, result.breaks.starts)
+    : [layout.value.map((_, node) => ({ kind: 'node', node }))]
+})
+useStyleTag(RESUME_DOC_CSS, { id: 'resume-doc' })
 const math = shallowRef({ mathEngine: null as ResumeMathEngine | null, mathLoading: false, mathLoadFailed: false })
 
 watch(() => resumeHasMath(blocks.value), async (hasMath, _, onCleanup) => {
@@ -36,59 +47,75 @@ watch(() => resumeHasMath(blocks.value), async (hasMath, _, onCleanup) => {
 }, { immediate: true })
 
 function updatePagination() {
-  if (!props.estimatePages || !article.value) return
-  emit('pagination', measureResumePagination(article.value, textOnly.value))
+  if (!measureDoc.value) return
+  measurement.value = measureResumePages(measureDoc.value, textOnly.value)
+  if (props.estimatePages) emit('pagination', measurement.value?.pagination ?? null)
 }
 
-watch([article, blocks, () => props.compact, () => props.images, () => props.themeId, math], updatePagination, { flush: 'post' })
-useResizeObserver(() => props.estimatePages ? article.value : null, updatePagination)
-useEventListener(() => props.estimatePages ? globalThis.document?.fonts : undefined,
-  ['loading', 'loadingdone', 'loadingerror'], updatePagination)
+watch(layout, () => { measurement.value = null })
+watch([measureDoc, blocks, () => props.compact, () => props.images, () => props.themeId, math], updatePagination, { flush: 'post' })
+useResizeObserver(() => measureDoc.value, updatePagination)
+useEventListener(() => globalThis.window, 'resize', updatePagination)
+useEventListener(() => globalThis.document?.fonts, ['loading', 'loadingdone', 'loadingerror'], updatePagination)
 </script>
 
 <template>
   <div class="resume-viewport">
-    <div class="resume-sheet bg-white shadow-sm ring-1 ring-border">
-      <article ref="article" aria-label="简历预览" class="resume-body" :class="{ [resumeCompactClass]: compact }"
-        :data-resume-theme="resumeThemeAttribute(themeId)"
-        @load.capture="updatePagination" @error.capture="updatePagination">
-        <p v-if="!blocks.length" class="opacity-75">此版本没有正文。</p>
-        <template v-for="(block, index) in blocks" :key="index">
-          <component :is="'h' + block.level" v-if="block.kind === 'heading'"><ResumePreviewInline v-bind="math" :tokens="block.inline" /></component>
-          <hr v-else-if="block.kind === 'rule'" />
-          <figure v-else-if="block.kind === 'asset'">
-            <img v-if="images && Object.hasOwn(images, block.fileName)" :src="images[block.fileName]" :alt="block.text" />
-            <figcaption v-else>{{ block.text || '图片素材' }} · 图片无法加载</figcaption>
-          </figure>
-          <component :is="block.start === null ? 'ul' : 'ol'" v-else-if="block.kind === 'list'" :start="block.start ?? undefined">
-            <li v-for="(item, i) in block.items" :key="i"><ResumePreviewInline v-bind="math" :tokens="item" /></li>
-          </component>
-          <pre v-else-if="block.kind === 'code'"><code>{{ block.text }}</code></pre>
-          <table v-else-if="block.kind === 'table'">
-            <thead><tr><th v-for="(cell, i) in block.headers" :key="i" scope="col"><ResumePreviewInline v-bind="math" :tokens="cell" /></th></tr></thead>
-            <tbody><tr v-for="(row, i) in block.rows" :key="i"><td v-for="(cell, j) in row" :key="j"><ResumePreviewInline v-bind="math" :tokens="cell" /></td></tr></tbody>
-          </table>
-          <p v-else-if="block.kind === 'text'"><ResumePreviewInline v-bind="math" :tokens="block.inline" /></p>
-          <MathNode v-else-if="block.kind === 'math'" display :tex="block.tex" :raw="block.raw"
-            :engine="math.mathEngine" :loading="math.mathLoading" :load-failed="math.mathLoadFailed" />
-        </template>
-      </article>
+    <div class="resume-measure" aria-hidden="true" inert>
+      <div class="resume-page">
+        <div ref="measureDoc" class="resume-doc" :class="{ [resumeCompactClass]: compact }"
+          :data-resume-theme="resumeThemeAttribute(themeId)"
+          @load.capture="updatePagination" @error.capture="updatePagination">
+          <p v-if="!layout.length" class="opacity-75">此版本没有正文。</p>
+          <ResumeLayoutNode v-for="(node, index) in layout" :key="index" :node="node" :images="images" v-bind="math" />
+        </div>
+      </div>
     </div>
+    <article class="resume-preview" aria-label="简历预览" :data-resume-theme="resumeThemeAttribute(themeId)">
+      <div v-for="(page, pageIndex) in visiblePages" :key="pageIndex" class="resume-page shadow-sm ring-1 ring-border">
+        <div class="resume-doc" :class="{ [resumeCompactClass]: compact }" :data-resume-theme="resumeThemeAttribute(themeId)">
+          <p v-if="!layout.length" class="opacity-75">此版本没有正文。</p>
+          <template v-for="item in page" :key="item.node">
+            <ResumeLayoutNode :node="layout[item.node]!" :images="images" v-bind="math"
+              :list-items="item.kind === 'list' ? item.items : undefined"
+              :table-rows="item.kind === 'table' ? item.rows : undefined"
+              :table-column-widths="measurement?.tableColumnWidths.get(item.node)" />
+          </template>
+        </div>
+      </div>
+    </article>
   </div>
 </template>
 
 <style scoped>
 .resume-viewport {
+  position: relative;
   container-type: inline-size;
   overflow: auto;
 }
 
-.resume-sheet {
-  box-sizing: border-box;
-  width: v-bind(resumePageWidth);
-  min-height: v-bind(resumePageHeight);
-  margin-inline: auto;
-  padding: v-bind(resumePageMargin);
+.resume-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.resume-measure .resume-page {
+  zoom: 1;
+}
+
+.resume-preview {
+  display: grid;
+  gap: 8mm;
+  justify-items: center;
+}
+
+.resume-page {
   zoom: min(1, calc(100cqw / v-bind(resumePageWidth)));
 }
 </style>

@@ -1,4 +1,6 @@
-import { isResumeImageDataUrl, resumeCompactClass, resumeLayoutCss, resumePageMargin } from './resume-render.ts'
+import { RESUME_DOC_CSS, RESUME_PAGE_PADDING } from './resume-doc-style.ts'
+import { resumeLayout } from './resume-layout.ts'
+import { isResumeImageDataUrl, resumeCompactClass } from './resume-render.ts'
 import { resumeThemeAttribute, type ResumeThemeId } from './resume-theme.ts'
 
 export function shortCommit(id: string | null | undefined) {
@@ -653,7 +655,7 @@ export function resumeHtml(title: string, content: string | PreviewBlock[], rend
   const theme = resumeThemeAttribute(themeId)
   const blocks = typeof content === 'string' ? resumePreview(content) : content
   const renderInline = (tokens: ResumeInline[]) => inlineHtml(tokens, renderMath)
-  const body = blocks.map(block => {
+  const renderBlock = (block: PreviewBlock): string => {
     switch (block.kind) {
       case 'heading': return '<h' + block.level + '>' + renderInline(block.inline) + '</h' + block.level + '>'
       case 'text': return '<p>' + renderInline(block.inline) + '</p>'
@@ -681,6 +683,25 @@ export function resumeHtml(title: string, content: string | PreviewBlock[], rend
           '</tr></thead><tbody>' + block.rows.map(row =>
             '<tr>' + row.map(cell => '<td>' + renderInline(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'
     }
+  }
+  const body = resumeLayout(blocks).map(node => {
+    switch (node.kind) {
+      case 'name': return '<h1 class="resume-name">' + renderInline(node.inline) + '</h1>'
+      case 'subtitle': return '<p class="resume-subtitle">' + renderInline(node.inline) + '</p>'
+      case 'contact':
+        return '<div class="resume-contact">' + node.fields.map(field =>
+          '<span class="resume-contact-field"><span class="resume-contact-label">' + escapeHtml(field.label) +
+          ':</span> ' + renderInline(field.value) + '</span>').join('') + '</div>'
+      case 'section': return '<h2 class="resume-section">' + renderInline(node.inline) + '</h2>'
+      case 'entry':
+        return '<h3 class="resume-entry"><span class="resume-entry-title">' + renderInline(node.inline) + '</span>' +
+          (node.tag ? ' <span class="resume-entry-tag">' + renderInline(node.tag) + '</span>' : '') +
+          (node.date ? ' <span class="resume-entry-date">' + renderInline(node.date) + '</span>' : '') + '</h3>'
+      case 'chips':
+        return '<div class="resume-chips"><span class="resume-chips-label">' + escapeHtml(node.label) + ':</span> ' +
+          node.items.map(item => '<span class="resume-chip">' + renderInline(item) + '</span>').join(' ') + '</div>'
+      case 'block': return renderBlock(node.block)
+    }
   }).join('\n')
 
   return `<!doctype html>
@@ -690,12 +711,12 @@ export function resumeHtml(title: string, content: string | PreviewBlock[], rend
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(title)}</title>
 <style>
-  @page { size: A4; margin: ${resumePageMargin}; }
-  body { margin: 0; padding: ${resumePageMargin}; color: #161616; background: white; }
-  ${resumeLayoutCss}
-  @media print { body { padding: 0; } }
+  @page { size: A4; margin: ${RESUME_PAGE_PADDING}; }
+  body { margin: 0; }
+  ${RESUME_DOC_CSS}
+  @media print { .resume-page { width: auto; min-height: 0; padding: 0; } }
 </style>
-<body><article class="resume-body${compact ? ' ' + resumeCompactClass : ''}"${theme ? ` data-resume-theme="${theme}"` : ''}>${body}</article></body></html>`
+<body class="resume-page"><article class="resume-doc${compact ? ' ' + resumeCompactClass : ''}"${theme ? ` data-resume-theme="${theme}"` : ''}>${body}</article></body></html>`
 }
 
 type CommitParents = { id: string; parentCommits?: string[] }[]

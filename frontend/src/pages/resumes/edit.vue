@@ -1071,7 +1071,7 @@ onUnmounted(() => {
               </UiButton>
             </li>
           </ul>
-          <div class="p-3 sm:p-5">
+          <div class="overflow-x-auto">
             <ResumePreview :content="markdown" :images="images" :compact="compact" :theme-id="themeId" estimate-pages @pagination="pagination = $event" />
           </div>
         </div>

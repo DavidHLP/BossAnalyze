@@ -30,6 +30,7 @@ test('exports editable Chinese text, headings and bullet lists in A4 page order'
   assert.match(xml, /<w:numPr>.*?<\/w:numPr>.*?工作一.*?<w:numPr>.*?<\/w:numPr>.*?工作二/)
   assert.match(zipXml(zip, 'word/numbering.xml'), /<w:numFmt w:val="bullet"\/>/)
   assert.match(xml, /<w:pgSz w:w="1190[56]" w:h="1683[78]"/)
+  assert.match(xml, /<w:pgMar w:top="680" w:right="623" w:bottom="680" w:left="623"/)
   assert.doesNotMatch(xml, /<w:cols[^>]*w:num="[2-9]/)
 })
 
