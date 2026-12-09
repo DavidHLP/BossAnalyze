@@ -845,7 +845,8 @@ onUnmounted(() => {
           <UiDialogTitle>全屏预览</UiDialogTitle>
           <UiDialogDescription>按 A4 页面比例显示，滚动查看全部页面。按 Esc 关闭。</UiDialogDescription>
         </UiDialogHeader>
-        <div class="min-h-0 flex-1 overflow-auto border bg-muted/40 p-2 sm:p-4">
+        <div role="region" aria-label="简历页面" tabindex="0"
+          class="min-h-0 flex-1 overflow-auto border bg-muted/40 p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:p-4">
           <ResumePreview :content="markdown" :images="images" :compact="compact" :theme-id="themeId" />
         </div>
         <UiDialogFooter class="shrink-0">

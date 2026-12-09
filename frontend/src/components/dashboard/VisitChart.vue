@@ -38,8 +38,9 @@ const active = computed(
 )
 const number = new Intl.NumberFormat('zh-CN')
 const bars = useTemplateRef<HTMLDivElement>('bars')
+const hourDetails = useTemplateRef<HTMLDivElement>('hourDetails')
 
-function moveSelection(event: KeyboardEvent, index: number) {
+function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivElement | null) {
   const length = rows.value.length
   let nextIndex: number
   switch (event.key) {
@@ -62,7 +63,7 @@ function moveSelection(event: KeyboardEvent, index: number) {
   }
   event.preventDefault()
   selected.value = rows.value[nextIndex]?.label ?? null
-  bars.value?.querySelectorAll('button')[nextIndex]?.focus()
+  controls?.querySelectorAll('button')[nextIndex]?.focus()
 }
 </script>
 
@@ -136,7 +137,7 @@ function moveSelection(event: KeyboardEvent, index: number) {
                 @mouseenter="selected = row.label"
                 @focus="selected = row.label"
                 @click="selected = row.label"
-                @keydown="moveSelection($event, index)"
+                @keydown="moveSelection($event, index, bars)"
               >
                 <span
                   aria-hidden="true"
@@ -176,10 +177,10 @@ function moveSelection(event: KeyboardEvent, index: number) {
           <summary class="min-h-7 w-fit cursor-pointer rounded-sm py-1 text-xs font-semibold marker:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             小时明细
             <span class="ml-2 font-normal text-muted-foreground">
-              {{ rows.length }} 个时段 · 展开后点击行同步选中柱条
+              {{ rows.length }} 个时段 · 可用方向键选择时段
             </span>
           </summary>
-          <div class="mt-2 max-h-72 overflow-auto border-t">
+          <div ref="hourDetails" class="mt-2 max-h-72 overflow-auto border-t">
             <UiTable class="text-[13px]">
               <UiTableCaption class="sr-only">最近 {{ rows.length }} 个有记录小时桶的访问明细</UiTableCaption>
               <UiTableHeader>
@@ -191,17 +192,20 @@ function moveSelection(event: KeyboardEvent, index: number) {
               </UiTableHeader>
               <UiTableBody>
                 <UiTableRow
-                  v-for="row in rows"
+                  v-for="(row, index) in rows"
                   :key="row.label"
-                  tabindex="0"
-                  :aria-current="active.label === row.label ? 'true' : undefined"
-                  class="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                   :class="{ 'bg-accent-data-surface font-semibold text-accent-data-foreground': active.label === row.label }"
-                  @click="selected = row.label"
-                  @keydown.enter.prevent="selected = row.label"
-                  @keydown.space.prevent="selected = row.label"
                 >
-                  <UiTableCell class="py-1 font-mono text-[13px] tabular-nums">{{ row.label }}:00</UiTableCell>
+                  <UiTableCell class="py-0 font-mono text-[13px] tabular-nums">
+                    <button type="button" class="flex min-h-7 w-full items-center text-left focus-visible:outline-2 focus-visible:outline-ring"
+                      :aria-label="`选择 ${row.label}:00`"
+                      :aria-pressed="active.label === row.label"
+                      :tabindex="active.label === row.label ? 0 : -1"
+                      @focus="selected = row.label"
+                      @click="selected = row.label"
+                      @keydown="moveSelection($event, index, hourDetails)"
+                    >{{ row.label }}:00</button>
+                  </UiTableCell>
                   <UiTableCell class="py-1 text-right font-mono text-[13px] tabular-nums">
                     {{ number.format(row.count) }}
                   </UiTableCell>

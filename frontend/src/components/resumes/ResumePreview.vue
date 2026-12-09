@@ -72,6 +72,9 @@ useEventListener(() => globalThis.document?.fonts, ['loading', 'loadingdone', 'l
       </div>
     </div>
     <article class="resume-preview" aria-label="简历预览" :data-resume-theme="resumeThemeAttribute(themeId)">
+      <p v-if="measurement?.breaks.overflow" role="status" class="px-2 text-muted-foreground">
+        有内容无法拆分且超出 A4 页面可用高度，实际打印分页可能不同。
+      </p>
       <div v-for="(page, pageIndex) in visiblePages" :key="pageIndex" class="resume-page shadow-sm ring-1 ring-border">
         <div class="resume-doc" :class="{ [resumeCompactClass]: compact }" :data-resume-theme="resumeThemeAttribute(themeId)">
           <p v-if="!layout.length" class="opacity-75">此版本没有正文。</p>

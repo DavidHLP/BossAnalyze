@@ -70,7 +70,7 @@ function move(event: KeyboardEvent, rowIndex: number, columnIndex: number) {
       </label>
       <p id="heatmap-scroll-hint" class="text-xs text-muted-foreground sm:hidden">左右滑动查看更多时间</p>
       <div tabindex="0" role="region" aria-label="可横向滚动的访问热力表" aria-describedby="heatmap-scroll-hint" class="max-w-full overflow-auto scroll-ps-30">
-        <table class="border-separate border-spacing-x-[3px] border-spacing-y-[2px] text-xs tabular-nums" :class="mode === 'hours' ? 'w-full table-fixed min-w-[720px] sm:min-w-[528px]' : 'w-max'">
+        <table class="border-separate border-spacing-x-[3px] border-spacing-y-[2px] text-xs tabular-nums" :class="mode === 'hours' ? 'w-full table-fixed min-w-[720px]' : 'w-max'">
           <caption class="sr-only">访问时间热力图，使用方向键浏览时间桶</caption>
           <thead><tr>
             <th scope="col" class="sticky left-0 z-10 w-11 bg-card px-0.5 text-left font-medium">{{ mode === 'hours' ? '日期' : '时段' }}</th>
@@ -81,8 +81,8 @@ function move(event: KeyboardEvent, rowIndex: number, columnIndex: number) {
             <td v-for="(column, ci) in axis" :key="column">
               <button type="button" :data-row="ri" :data-col="ci" :tabindex="selected === key(row, column) ? 0 : -1"
                 :title="description(key(row, column))" :aria-label="description(key(row, column))"
-                class="block border border-input focus-visible:outline-2 focus-visible:outline-offset-1"
-                :class="[mode === 'hours' ? 'h-6 w-full sm:h-[21px]' : 'size-6', tones[heatLevel(cells.get(key(row, column)))]]"
+                class="block h-6 min-w-6 border border-input focus-visible:outline-2 focus-visible:outline-offset-1"
+                :class="[mode === 'hours' ? 'w-full' : 'w-6', tones[heatLevel(cells.get(key(row, column)))]]"
                 @focus="selected = key(row, column)" @click="selected = key(row, column)" @keydown="move($event, ri, ci)" />
             </td>
           </tr></tbody>

@@ -34,6 +34,7 @@ export const RESUME_DOC_CSS = `
       border-bottom: var(${prefix}-rule);
       padding-bottom: var(${prefix}-padding);
       break-after: avoid;
+      text-wrap: wrap;
     }`
   }).join('\n')}
   .resume-doc :where(h1) { line-height: 1.33; letter-spacing: -0.025em; }

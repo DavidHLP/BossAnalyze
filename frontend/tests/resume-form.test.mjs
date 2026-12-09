@@ -279,3 +279,80 @@ test('fields written inside a code example stay raw when editing a canonical sec
   values.basics.name = '新名'
   assert.equal(renderResumeForm(doc, values), source.replace('原名', '新名'))
 })
+
+test('canonical basics preserve the formatting and position of neighboring fields during edits', () => {
+  const source = [
+    '## 个人信息',
+    '* **城市** :  原城市  ',
+    '> 保留在城市和姓名之间',
+    '+ __姓名__：  原姓名',
+    '~~~md',
+    '- 邮箱：code@example.invalid',
+    '~~~',
+    '* Email: [demo@example.invalid](MAILTO:demo@example.invalid)',
+    '- 电话：原电话',
+    '## 技能',
+  ].join('\r\n')
+  const doc = parseResumeForm(source)
+  const values = resumeFormValues(doc)
+  assert.equal(values.basics.email, 'demo@example.invalid')
+  values.basics.name = '新姓名'
+  values.basics.email = 'new@example.invalid'
+  values.basics.phone = ''
+
+  assert.equal(renderResumeForm(doc, values), source.replace('原姓名', '新姓名')
+    .replaceAll('demo@example.invalid', 'new@example.invalid').replace('- 电话：原电话\r\n', ''))
+})
+
+test('a custom email link is read-only in the canonical section', () => {
+  const source = '## 个人信息\n- 邮箱：[邮件联系](mailto:demo@example.invalid)\n> 原样保留\n- 姓名：原姓名'
+  const doc = parseResumeForm(source)
+  const values = resumeFormValues(doc)
+  assert.equal(doc.readonlyEmail, true)
+  values.basics.email = 'new@example.invalid'
+  values.basics.name = '新姓名'
+
+  assert.equal(renderResumeForm(doc, values), source.replace('原姓名', '新姓名'))
+})
+
+test('work and internship entries can be edited in their original sections', () => {
+  const source = [
+    '## 实习经历',
+    '### 实习单位 ｜ 开发（兼职 · 远程）',
+    '// 2023.01 - 2023.06',
+    '- 实习详情',
+    '',
+    '## 其他',
+    '> 原样保留的备注',
+    '',
+    '## 工作经历',
+    '* 2024.01 - 至今 ｜ 工作单位 ｜ 开发  ',
+    '> 工作条目内的备注',
+    '+ 工作详情',
+  ].join('\r\n')
+  const doc = parseResumeForm(source)
+  const values = resumeFormValues(doc)
+  assert.deepEqual(doc.duplicateSections, [])
+  assert.deepEqual(values.work.map(entry => entry.company), ['实习单位', '工作单位'])
+  assert.equal(renderResumeForm(doc, values), source)
+
+  values.work[0].role = '测试'
+  values.work[1].company = '新单位'
+  assert.equal(renderResumeForm(doc, values), source.replace('开发（', '测试（').replace('工作单位', '新单位'))
+  values.work.shift()
+  values.work.push({ period: '2025.01 - 至今', company: '新增单位', role: '产品', details: '' })
+  const rendered = renderResumeForm(doc, values)
+  assert.ok(rendered.startsWith('## 实习经历\r\n\r\n\r\n## 其他\r\n> 原样保留的备注\r\n\r\n'))
+  assert.ok(rendered.endsWith('## 工作经历\r\n* 2024.01 - 至今 ｜ 新单位 ｜ 开发  \r\n> 工作条目内的备注\r\n+ 工作详情\r\n- 2025.01 - 至今｜新增单位｜产品'))
+  assert.deepEqual(parseResumeForm(rendered).values.work, values.work)
+})
+
+test('a repeated internship heading protects all work and internship sections', () => {
+  const source = '## 工作经历\n- 2024年｜单位｜开发\n\n## 实习经历\n- 2023年｜单位｜实习\n\n## 实习经历\n> 保留'
+  const doc = parseResumeForm(source)
+  const values = resumeFormValues(doc)
+  assert.deepEqual(doc.duplicateSections, ['work'])
+  assert.deepEqual(values.work, [])
+  values.work.push({ period: '', company: '新增单位', role: '产品', details: '' })
+  assert.equal(renderResumeForm(doc, values), source)
+})
