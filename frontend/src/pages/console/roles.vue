@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { RiAddLine, RiRefreshLine, RiSearchLine } from '@remixicon/vue'
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { Add01Icon, RefreshIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import { deleteRole, getRoleList, getUserRole } from '@/api/auth/auth'
 import { getUserRoutes } from '@/api/router/router'
 import { getUserManageInfo } from '@/api/user/user'
@@ -319,8 +318,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         <p class="text-xs text-muted-foreground">维护角色信息、菜单访问与操作权限。</p>
       </div>
       <UiButton size="sm" :disabled="locked" @click="show($event, 'create')"
-        ><HugeiconsIcon
-          :icon="Add01Icon"
+        ><RiAddLine
           class="size-3.5"
           data-icon="inline-start"
           aria-hidden="true"
@@ -403,8 +401,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       >
       <div class="flex gap-2">
         <UiButton type="submit" variant="outline" size="sm" :aria-disabled="pending || sessionChanged"
-          ><HugeiconsIcon
-            :icon="Search01Icon"
+          ><RiSearchLine
             class="size-3.5"
             data-icon="inline-start"
             aria-hidden="true"
@@ -426,8 +423,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           </span>
         </h2>
         <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending || sessionChanged" :aria-busy="pending" aria-label="刷新角色列表" title="刷新角色列表" @click="refreshRoles"
-          ><HugeiconsIcon
-            :icon="RefreshIcon"
+          ><RiRefreshLine
             class="size-4"
             :class="{ 'motion-safe:animate-spin': pending }"
             aria-hidden="true"
@@ -482,27 +478,27 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           >清除筛选</UiButton
         ><UiButton v-else variant="outline" :disabled="locked" @click="show($event, 'create')">新增角色</UiButton>
       </div>
-      <UiTable v-else class="text-[13px]">
+      <UiTable v-else class="text-sm max-sm:block">
         <UiTableCaption class="sr-only">角色名称、状态、权限数量及操作</UiTableCaption>
-        <UiTableHeader
+        <UiTableHeader class="max-sm:sr-only"
           ><UiTableRow class="border-b-[0.5px]"
             ><UiTableHead class="h-8 px-3 text-xs">角色</UiTableHead
             ><UiTableHead class="hidden h-8 px-3 text-center text-xs sm:table-cell">状态</UiTableHead
             ><UiTableHead class="hidden h-8 px-3 text-right text-xs md:table-cell">权限数</UiTableHead
             ><UiTableHead class="hidden h-8 px-3 text-xs lg:table-cell">备注</UiTableHead
             ><UiTableHead
-              class="sticky right-0 z-10 h-8 w-40 min-w-40 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
+              class="sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-linear-to-l before:from-border/45 before:to-transparent z-10 h-8 w-44 min-w-44 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
               >操作</UiTableHead
             ></UiTableRow
           ></UiTableHeader
         >
-        <UiTableBody
-          ><UiTableRow v-for="role in visible" :key="role.id" class="border-b-[0.5px] bg-card [&>td]:h-11 [&>td]:py-1">
-            <UiTableCell class="min-w-0 px-3"
+        <UiTableBody class="max-sm:block"
+          ><UiTableRow v-for="role in visible" :key="role.id" class="border-b-[0.5px] bg-card max-sm:block [&>td]:h-11 [&>td]:py-1">
+            <UiTableCell class="min-w-0 px-3 max-sm:block max-sm:h-auto!"
               ><div class="flex min-w-0 items-center gap-2">
                 <UiButton
                   variant="link"
-                  class="h-5 min-w-0 max-w-80 justify-start truncate p-0 text-left text-[13px] font-medium leading-5"
+                  class="min-h-8 min-w-0 max-w-80 justify-start truncate p-0 text-left text-sm font-medium leading-5"
                   :aria-label="`查看${role.roleName}`"
                   :title="role.roleName"
                   @click="show($event, 'view', role)"
@@ -534,12 +530,12 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               ><span class="block max-w-56 truncate" :title="role.remark || '—'">{{ role.remark || '—' }}</span></UiTableCell
             >
             <UiTableCell
-              class="sticky right-0 z-10 w-40 min-w-40 border-l-[0.5px] border-border/70 bg-inherit px-1 text-center"
-              ><div class="flex justify-center gap-1">
+              class="sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-linear-to-l before:from-border/45 before:to-transparent z-10 w-44 min-w-44 border-l-[0.5px] border-border/70 bg-inherit px-1 text-center max-sm:static max-sm:block max-sm:h-auto! max-sm:w-auto max-sm:min-w-0 max-sm:border-0 max-sm:before:hidden"
+              ><div class="flex flex-nowrap justify-start gap-1 px-2 sm:justify-center sm:px-0">
                 <UiButton
                   variant="ghost"
                   size="sm"
-                  class="px-1.5 text-[13px]"
+                  class="px-1.5 text-sm"
                   :aria-label="`菜单授权 ${role.roleName}`"
                   :aria-disabled="locked || (treeUnavailable && !awaitingRead.has(role.id))"
                   @click="show($event, 'grant', role)"
@@ -547,7 +543,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 ><UiButton
                   variant="ghost"
                   size="sm"
-                  class="px-1.5 text-[13px]"
+                  class="px-1.5 text-sm"
                   :aria-label="`编辑${role.roleName}`"
                   :aria-disabled="locked || awaitingRead.has(role.id)"
                   @click="show($event, 'edit', role)"
@@ -555,7 +551,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 ><UiButton
                   variant="ghost"
                   size="sm"
-                  :class="canDeleteRole(role) ? 'px-1.5 text-[13px] text-destructive hover:text-destructive' : 'px-1.5 text-[13px]'"
+                  :class="canDeleteRole(role) ? 'px-1.5 text-sm text-destructive hover:text-destructive' : 'px-1.5 text-sm'"
                   :aria-label="`删除${role.roleName}`"
                   :aria-disabled="!canDeleteRole(role)"
                   :title="deleteRoleReason(role)"

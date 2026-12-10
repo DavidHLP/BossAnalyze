@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RiArrowDownSLine } from '@remixicon/vue'
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { FieldDescription, FieldTitle } from '@/components/ui/field'
 import {
@@ -340,131 +341,147 @@ async function submit() {
 </script>
 
 <template>
-  <UiDialog :open="open" @update:open="!pending && (open = $event)">
-    <UiDialogContent @interact-outside.prevent @escape-key-down="pending && $event.preventDefault()" @close-auto-focus="returnToEditor">
-      <UiDialogHeader>
-        <UiDialogTitle>导出简历</UiDialogTitle>
-        <UiDialogDescription>选择导出来源与格式。导出文件不包含下方摘要以外的推断。</UiDialogDescription>
-      </UiDialogHeader>
-      <dl aria-label="导出来源摘要" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-y py-2 text-sm">
-        <dt class="text-muted-foreground">来源</dt><dd>{{ summary.source }}</dd>
-        <dt class="text-muted-foreground">未保存</dt><dd>{{ summary.unsaved }}</dd>
-        <dt class="text-muted-foreground">打印 / HTML 图片</dt><dd aria-live="polite">{{ summary.images }}</dd>
-        <dt class="text-muted-foreground">文件名</dt><dd class="wrap-anywhere">{{ summary.fileName }}</dd>
-      </dl>
-      <UiField>
-        <FieldTitle id="resume-export-source">导出来源</FieldTitle>
-        <UiRadioGroup v-model="source" aria-labelledby="resume-export-source" class="flex flex-col gap-2">
-          <div v-for="option in sourceOptions" :key="option.value" class="flex flex-col gap-1">
-            <label class="flex min-h-8 items-center gap-2 text-sm" :class="sourceReason(option.value) ? 'opacity-60' : 'cursor-pointer'">
-              <UiRadioGroupItem :id="`resume-export-source-${option.value}`" :value="option.value" :disabled="Boolean(sourceReason(option.value))" />
-              {{ option.label }}
-            </label>
-            <p v-if="sourceReason(option.value)" class="text-xs text-muted-foreground">{{ sourceReason(option.value) }}</p>
-          </div>
-        </UiRadioGroup>
-      </UiField>
-      <section aria-labelledby="local-resume-export" class="flex flex-col gap-2">
-        <h3 id="local-resume-export" class="font-medium">本地导出</h3>
-        <p class="text-sm text-muted-foreground">文件在浏览器中生成。</p>
-        <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li v-for="note in markdownLoss" :key="note">{{ note }}</li>
-        </ul>
-        <div id="resume-word-export-hint" class="text-sm text-muted-foreground">
-          <p v-for="note in docxLoss" :key="note">{{ note }}</p>
-          <p v-if="!docxEnabled">待 Word / WPS 人工验收。</p>
-        </div>
-        <label v-if="imageCount" class="flex items-center gap-2 text-sm">
-          <input v-model="omitImages" :disabled="htmlBusy" type="checkbox">
-          打印 / HTML 不含图片（ATS）
-        </label>
-        <div class="flex flex-wrap gap-2">
-          <UiButton type="button" variant="outline" :disabled="htmlBusy" @click="exportHtml('pdf')">打印 / 另存为 PDF</UiButton>
-          <UiButton type="button" variant="outline" :disabled="htmlBusy" @click="exportHtml('html')">下载 HTML</UiButton>
-          <UiButton type="button" variant="outline" @click="download(title, exportContent, 'md', 'text/markdown;charset=utf-8')">下载 Markdown</UiButton>
-          <UiButton id="resume-word-export" type="button" variant="outline" :disabled="!docxEnabled" :aria-disabled="Boolean(docxWorker)" aria-describedby="resume-word-export-hint" @click="exportDocx">导出 Word (.docx)</UiButton>
-          <UiButton v-if="docxWorker" type="button" variant="outline" @click="cancelDocxFromDialog">取消 Word 导出</UiButton>
-        </div>
-        <p v-if="docxWorker" role="status" class="text-sm text-muted-foreground">正在生成 Word 文件…</p>
-        <p v-if="docxError" role="alert" class="text-sm text-destructive">{{ docxError }}</p>
-        <UiField>
-          <FieldTitle id="resume-tex-template">LaTeX (.tex) 模板</FieldTitle>
-          <UiRadioGroup v-model="texTemplate" aria-labelledby="resume-tex-template" aria-describedby="resume-tex-template-description" class="flex flex-wrap gap-2">
-            <label v-for="template in resumeTexTemplates" :key="template.id" class="flex min-h-8 cursor-pointer items-center gap-2 rounded-md border px-2 text-sm">
-              <UiRadioGroupItem :id="`resume-tex-template-${template.id}`" :value="template.id" />
-              {{ template.label }}
-            </label>
+  <UiSheet :open="open" @update:open="!pending && (open = $event)">
+    <UiSheetContent :show-close-button="false" class="data-[side=right]:w-full data-[side=right]:sm:max-w-xl" @interact-outside.prevent @escape-key-down="pending && $event.preventDefault()" @close-auto-focus="returnToEditor">
+      <UiSheetHeader class="shrink-0 border-b">
+        <UiSheetTitle>导出简历</UiSheetTitle>
+        <UiSheetDescription>选择要导出的正文版本和文件格式。</UiSheetDescription>
+      </UiSheetHeader>
+      <div class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-4">
+        <dl aria-label="导出来源摘要" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-y py-2 text-sm">
+          <dt class="text-muted-foreground">来源</dt><dd>{{ summary.source }}</dd>
+          <dt class="text-muted-foreground">未保存</dt><dd>{{ summary.unsaved }}</dd>
+          <dt class="text-muted-foreground">打印 / HTML 图片</dt><dd aria-live="polite">{{ summary.images }}</dd>
+          <dt class="text-muted-foreground">文件名</dt><dd class="break-keep wrap-anywhere">{{ summary.fileName }}</dd>
+        </dl>
+        <UiField v-if="dirty">
+          <FieldTitle id="resume-export-source">导出来源</FieldTitle>
+          <UiRadioGroup v-model="source" aria-labelledby="resume-export-source" class="flex flex-col gap-2">
+            <div v-for="option in sourceOptions" :key="option.value" class="flex flex-col gap-1">
+              <label class="flex min-h-8 items-center gap-2 text-sm" :class="sourceReason(option.value) ? 'opacity-60' : 'cursor-pointer'">
+                <UiRadioGroupItem :id="`resume-export-source-${option.value}`" :value="option.value" :disabled="Boolean(sourceReason(option.value))" />
+                {{ option.label }}
+              </label>
+              <p v-if="sourceReason(option.value)" class="text-xs text-muted-foreground">{{ sourceReason(option.value) }}</p>
+            </div>
           </UiRadioGroup>
-          <div aria-live="polite" class="flex flex-col gap-2">
-            <FieldDescription id="resume-tex-template-description">{{ resumeTexTemplates[texTemplate].description }}</FieldDescription>
-            <UiAlert v-if="texInspection?.warnings.length" role="note">
-              <UiAlertDescription>
-                <ul class="flex list-disc flex-col gap-1 pl-4">
-                  <li v-for="warning in texInspection.warnings" :key="warning">{{ warning }}</li>
-                </ul>
-              </UiAlertDescription>
-            </UiAlert>
-          </div>
+        </UiField>
+        <section aria-labelledby="local-resume-export" class="flex flex-col gap-2">
+          <h3 id="local-resume-export" class="font-medium">本地导出</h3>
+          <label v-if="imageCount" for="resume-omit-images" class="flex items-center gap-2 text-sm">
+            <UiCheckbox id="resume-omit-images" :model-value="omitImages" :disabled="htmlBusy" @update:model-value="omitImages = $event === true" />
+            打印 / HTML 不含图片（ATS）
+          </label>
           <div class="flex flex-wrap gap-2">
-            <UiButton v-if="texInspection?.fallbackToBasic" type="button" variant="outline" @click="useBasicTexTemplate">切换为基础模板</UiButton>
-            <UiButton type="button" variant="outline" @click="downloadLatex">下载 LaTeX (.tex)</UiButton>
+            <UiButton type="button" variant="outline" :disabled="htmlBusy" @click="exportHtml('html')">下载 HTML</UiButton>
+            <UiButton type="button" variant="outline" @click="download(title, exportContent, 'md', 'text/markdown;charset=utf-8')">下载 Markdown</UiButton>
+            <UiButton id="resume-word-export" type="button" variant="outline" :disabled="!docxEnabled" :aria-disabled="Boolean(docxWorker)" :aria-describedby="!docxEnabled ? 'resume-word-export-hint' : undefined" @click="exportDocx">导出 Word (.docx)</UiButton>
+            <UiButton v-if="docxWorker" type="button" variant="outline" @click="cancelDocxFromDialog">取消 Word 导出</UiButton>
           </div>
-        </UiField>
-        <p class="text-sm text-muted-foreground">.tex 仅供本地单向导出。请用本机 XeLaTeX 编译并禁用 --shell-escape。不含图片，无法回导版本库。</p>
-        <div v-if="texWarnings.length" role="status">
-          <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-            <li v-for="(warning, index) in texWarnings" :key="index" class="wrap-anywhere">{{ warning }}</li>
-          </ul>
-        </div>
-        <template v-if="texErrors.length">
-          <p role="alert" class="text-sm text-destructive">LaTeX 下载已取消。请修正以下公式后重试。</p>
-          <ul class="space-y-2 text-sm">
-            <li v-for="issue in texErrors" :key="issue.start" class="flex flex-wrap items-start justify-between gap-2 border-t pt-2">
-              <div class="min-w-0 flex-1 wrap-anywhere">
-                <p class="font-medium">第 {{ issue.line }} 行第 {{ issue.column }} 列</p>
-                <code>{{ issue.formula.slice(0, 120) }}{{ issue.formula.length > 120 ? '…' : '' }}</code>
-                <p>{{ issue.message }}</p>
+          <p v-if="docxWorker" role="status" class="text-sm text-muted-foreground">正在生成 Word 文件…</p>
+          <p v-if="docxError" role="alert" class="text-sm text-destructive">{{ docxError }}</p>
+          <p v-if="htmlBusy" role="status" class="text-sm text-muted-foreground">正在准备 HTML 或打印视图…</p>
+          <p v-if="htmlError" role="alert" class="text-sm text-destructive">{{ htmlError }}</p>
+          <UiButton v-if="sourceFallback" type="button" variant="outline" class="self-start" @click="exportHtml(sourceFallback, false)">保留公式源码并继续</UiButton>
+          <UiCollapsible class="text-sm text-muted-foreground">
+            <UiCollapsibleTrigger as-child>
+              <UiButton type="button" variant="ghost" size="sm" class="group px-1">
+                <RiArrowDownSLine class="group-data-open:rotate-180" aria-hidden="true" /> 格式说明
+              </UiButton>
+            </UiCollapsibleTrigger>
+            <UiCollapsibleContent>
+              <ul class="list-disc space-y-1 pl-5">
+                <li v-for="note in [...markdownLoss, ...docxLoss]" :key="note">{{ note }}</li>
+              </ul>
+            </UiCollapsibleContent>
+          </UiCollapsible>
+          <p v-if="!docxEnabled" id="resume-word-export-hint" class="text-xs text-muted-foreground">Word 导出尚未启用。</p>
+          <UiCollapsible class="border-t pt-2">
+            <UiCollapsibleTrigger as-child>
+              <UiButton type="button" variant="ghost" size="sm" class="group px-1">
+                <RiArrowDownSLine class="group-data-open:rotate-180" aria-hidden="true" /> LaTeX (.tex)
+              </UiButton>
+            </UiCollapsibleTrigger>
+            <UiCollapsibleContent class="space-y-2 pt-2">
+              <UiField>
+                <FieldTitle id="resume-tex-template">LaTeX (.tex) 模板</FieldTitle>
+                <UiRadioGroup v-model="texTemplate" aria-labelledby="resume-tex-template" aria-describedby="resume-tex-template-description" class="flex flex-wrap gap-2">
+                  <label v-for="template in resumeTexTemplates" :key="template.id" class="flex min-h-8 cursor-pointer items-center gap-2 rounded-md border px-2 text-sm">
+                    <UiRadioGroupItem :id="`resume-tex-template-${template.id}`" :value="template.id" />
+                    {{ template.label }}
+                  </label>
+                </UiRadioGroup>
+                <div aria-live="polite" class="flex flex-col gap-2">
+                  <FieldDescription id="resume-tex-template-description">{{ resumeTexTemplates[texTemplate].description }}</FieldDescription>
+                  <UiAlert v-if="texInspection?.warnings.length" role="note">
+                    <UiAlertDescription>
+                      <ul class="flex list-disc flex-col gap-1 pl-4">
+                        <li v-for="warning in texInspection.warnings" :key="warning">{{ warning }}</li>
+                      </ul>
+                    </UiAlertDescription>
+                  </UiAlert>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <UiButton v-if="texInspection?.fallbackToBasic" type="button" variant="outline" @click="useBasicTexTemplate">切换为基础模板</UiButton>
+                  <UiButton type="button" variant="outline" @click="downloadLatex">下载 LaTeX (.tex)</UiButton>
+                </div>
+              </UiField>
+              <p class="text-sm text-muted-foreground">.tex 仅供本地单向导出。请用本机 XeLaTeX 编译并禁用 --shell-escape。不含图片，无法回导版本库。</p>
+              <div v-if="texWarnings.length" role="status">
+                <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                  <li v-for="(warning, index) in texWarnings" :key="index" class="wrap-anywhere">{{ warning }}</li>
+                </ul>
               </div>
-              <UiButton type="button" variant="link" size="sm" :disabled="pending" @click="locateFormula(issue)">定位到公式</UiButton>
-            </li>
-          </ul>
-        </template>
-        <p v-if="htmlBusy" role="status" class="text-sm text-muted-foreground">正在准备 HTML 或打印视图…</p>
-        <p v-if="htmlError" role="alert" class="text-sm text-destructive">{{ htmlError }}</p>
-        <UiButton v-if="sourceFallback" type="button" variant="outline" class="self-start" @click="exportHtml(sourceFallback, false)">保留公式源码并继续</UiButton>
-      </section>
-      <form aria-labelledby="external-resume-export" class="flex flex-col gap-4 border-t pt-4" @submit.prevent="submit">
-        <div>
-          <h3 id="external-resume-export" class="font-medium">外部导出</h3>
-          <p class="text-sm text-muted-foreground">确认后，{{ summary.source }}和标题将发送至所示服务。</p>
-          <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-            <li v-for="note in externalLoss" :key="note">{{ note }}</li>
-          </ul>
-        </div>
-        <div class="flex flex-col gap-1 text-sm">
-          <span class="text-muted-foreground">导出地址</span>
-          <span class="break-all font-mono">{{ domain ?? '未配置外部导出地址' }}</span>
-        </div>
-        <UiField v-if="destination">
-          <UiFieldLabel for="resume-export-format">导出格式</UiFieldLabel>
-          <select id="resume-export-format" v-model="format" :disabled="pending || complete" class="h-8 border bg-background px-2">
-            <option>PDF</option><option>HTML</option>
-          </select>
-        </UiField>
-        <label v-if="destination && !complete" class="flex items-start gap-2 text-sm">
-          <input v-model="accepted" :disabled="pending" type="checkbox" class="mt-1">
-          我已确认地址并同意发送{{ summary.source }}
-        </label>
-        <UiAlert v-if="error" role="alert" variant="destructive"><UiAlertDescription>{{ error }}</UiAlertDescription></UiAlert>
-        <p v-if="complete" role="status" class="text-sm">
-          导出服务已返回结果。
-          <a v-if="resultUrl" :href="resultUrl" target="_blank" rel="noopener noreferrer" class="underline">打开导出结果</a>
-        </p>
-        <UiDialogFooter>
-          <UiButton type="button" variant="outline" :disabled="pending" @click="open = false">{{ complete ? '关闭' : '取消' }}</UiButton>
-          <UiButton v-if="destination && !complete" type="submit" :disabled="!accepted || pending">{{ pending ? '正在导出…' : '确认外发并导出' }}</UiButton>
-        </UiDialogFooter>
-      </form>
-    </UiDialogContent>
-  </UiDialog>
+              <template v-if="texErrors.length">
+                <p role="alert" class="text-sm text-destructive">LaTeX 下载已取消。请修正以下公式后重试。</p>
+                <ul class="space-y-2 text-sm">
+                  <li v-for="issue in texErrors" :key="issue.start" class="flex flex-wrap items-start justify-between gap-2 border-t pt-2">
+                    <div class="min-w-0 flex-1 wrap-anywhere">
+                      <p class="font-medium">第 {{ issue.line }} 行第 {{ issue.column }} 列</p>
+                      <code>{{ issue.formula.slice(0, 120) }}{{ issue.formula.length > 120 ? '…' : '' }}</code>
+                      <p>{{ issue.message }}</p>
+                    </div>
+                    <UiButton type="button" variant="link" size="sm" :disabled="pending" @click="locateFormula(issue)">定位到公式</UiButton>
+                  </li>
+                </ul>
+              </template>
+            </UiCollapsibleContent>
+          </UiCollapsible>
+        </section>
+        <form aria-labelledby="external-resume-export" class="flex flex-col gap-4 border-t pt-4" @submit.prevent="submit">
+          <div>
+            <h3 id="external-resume-export" class="font-medium">外部导出</h3>
+            <p class="text-sm text-muted-foreground">确认后，{{ summary.source }}和标题将发送至所示服务。</p>
+            <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+              <li v-for="note in externalLoss" :key="note">{{ note }}</li>
+            </ul>
+          </div>
+          <div class="flex flex-col gap-1 text-sm">
+            <span class="text-muted-foreground">导出地址</span>
+            <span class="break-all font-mono">{{ domain ?? '未配置外部导出地址' }}</span>
+          </div>
+          <UiField v-if="destination">
+            <UiFieldLabel for="resume-export-format">导出格式</UiFieldLabel>
+            <UiSelect id="resume-export-format" v-model="format" :disabled="pending || complete">
+              <option>PDF</option><option>HTML</option>
+            </UiSelect>
+          </UiField>
+          <label v-if="destination && !complete" for="resume-export-consent" class="flex items-start gap-2 text-sm">
+            <UiCheckbox id="resume-export-consent" :model-value="accepted" :disabled="pending" class="mt-1" @update:model-value="accepted = $event === true" />
+            我已确认地址并同意发送{{ summary.source }}
+          </label>
+          <UiAlert v-if="error" role="alert" variant="destructive"><UiAlertDescription>{{ error }}</UiAlertDescription></UiAlert>
+          <p v-if="complete" role="status" class="text-sm">
+            导出服务已返回结果。
+            <a v-if="resultUrl" :href="resultUrl" target="_blank" rel="noopener noreferrer" class="underline">打开导出结果</a>
+          </p>
+          <UiButton v-if="destination && !complete" type="submit" variant="outline" class="self-start" :disabled="!accepted || pending">{{ pending ? '正在导出…' : '确认外发并导出' }}</UiButton>
+        </form>
+      </div>
+      <UiSheetFooter class="shrink-0 flex-row justify-end border-t px-6">
+        <UiButton type="button" variant="outline" :disabled="pending" @click="open = false">关闭</UiButton>
+        <UiButton type="button" :disabled="htmlBusy || pending" @click="exportHtml('pdf')">打印 / 另存为 PDF</UiButton>
+      </UiSheetFooter>
+    </UiSheetContent>
+  </UiSheet>
 </template>

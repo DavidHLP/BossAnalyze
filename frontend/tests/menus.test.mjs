@@ -161,6 +161,7 @@ test('delete keeps the leave guard active during the second preflight and locks 
   let writes = 0
   const page = mount({
     ...vue, ...menus, ...roles, ...mutations, useSession: () => session, definePageMeta() {},
+    useMediaQuery: () => vue.ref(false),
     useRoute: () => ({ query: {} }), useRouter: () => ({ replace() {} }), onMounted() {}, onUnmounted() {},
     onBeforeRouteLeave: callback => { guard = callback },
     withSessionOwner: (_owner, call) => call(),

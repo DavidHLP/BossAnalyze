@@ -111,6 +111,14 @@ export function permissionRows(
 ): Array<{ node: PermissionNode; parent: number | null }> {
   return nodes.flatMap((node) => [{ node, parent }, ...permissionRows(node.children, node.id)])
 }
+export function partiallySelectedPermissions(nodes: PermissionNode[], selected: number[]) {
+  const ids = new Set(selected)
+  return new Set(permissionRows(nodes)
+    .filter(({ node }) => ids.has(node.id) &&
+      permissionRows(node.children).some(({ node: child }) => child.permission && !ids.has(child.id)))
+    .map(({ node }) => node.id))
+}
+
 export function filterPermissionTree(nodes: PermissionNode[], query: string, selected: number[] | null) {
   const keyword = query.trim().toLocaleLowerCase()
   if (!keyword && selected === null) return nodes

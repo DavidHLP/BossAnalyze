@@ -95,7 +95,8 @@ const canConfirm = computed(() => {
   if (operation.value === 'branch') return !!branchName.value.trim() && !branches.value.includes(branchName.value.trim())
   if (operation.value === 'switch') return !!target.value && target.value !== record.value?.currentBranch
   if (operation.value === 'merge') return !!sourceSnapshot.value && !!target.value && target.value !== source.value && confirmed.value
-  if (operation.value === 'reset') return canReset.value
+  if (operation.value === 'reset') return canReset.value && confirmed.value
+  if (operation.value === 'checkout') return confirmed.value
   if (operation.value === 'revert') return !!revertSnapshot.value && !!record.value?.headCommit
   return true
 })
@@ -246,7 +247,12 @@ function pickCompare(commit: ResumeCommit) {
   } else {
     to.value = commit.id
   }
-  void nextTick(() => rangeForm.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
+  void nextTick(() => {
+    const form = rangeForm.value
+    if (!form) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    form.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'instant' : 'smooth' })
+  })
 }
 
 function rememberRowMenu(event: Event) {
@@ -383,9 +389,9 @@ async function submit() {
           <div class="flex min-w-0 flex-wrap items-center gap-1">
             <UiButton variant="outline" size="sm" :aria-pressed="mode === 'all'" :disabled="Boolean(busy)" @click="mode = 'all'">全部版本</UiButton>
             <UiButton variant="outline" size="sm" :aria-pressed="mode === 'recent'" :disabled="Boolean(busy)" @click="readRecent">最近 10 个版本</UiButton>
-            <select v-if="advancedOpen" v-model="filter" aria-label="筛选版本线" class="h-8 min-w-0 border bg-background px-2 text-[13px]">
+            <UiSelect v-if="advancedOpen" v-model="filter" aria-label="筛选版本线">
               <option value="">全部版本线</option><option v-for="name in branches" :key="name">{{ name }}</option>
-            </select>
+            </UiSelect>
             <UiButton variant="ghost" size="icon-sm" :disabled="Boolean(busy)" aria-label="刷新版本记录" title="刷新版本记录" @click="refresh()"><RiRefreshLine aria-hidden="true" /></UiButton>
           </div>
         </header>
@@ -394,9 +400,9 @@ async function submit() {
           <li v-for="(item, index) in items" :key="item.id + '-' + index" class="flex min-w-0 flex-col gap-2 px-2.5 py-2.5 sm:min-h-16 sm:flex-row sm:items-center sm:gap-3">
             <div class="min-w-0 flex-1">
               <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                <button type="button" class="min-w-0 max-w-full truncate text-left text-[13px] font-medium leading-5 hover:underline"
+                <button type="button" class="min-w-0 max-w-full truncate text-left text-sm font-medium leading-5 hover:underline"
                   :title="item.message || '无修改说明'" @click="showSnapshot(item, $event)">{{ item.message || '无修改说明' }}</button>
-                <UiBadge v-if="item.id === record.headCommit">当前版本</UiBadge>
+                <UiBadge v-if="item.id === record.headCommit" variant="secondary">当前版本</UiBadge>
                 <UiBadge v-if="item.commitType === 'merge'" variant="secondary">合并版本</UiBadge>
               </div>
               <p class="mt-1 flex min-w-0 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground">
@@ -416,20 +422,22 @@ async function submit() {
                     @focus="rememberRowMenu" @pointerdown="rememberRowMenu">更多</UiButton>
                 </UiDropdownMenuTrigger>
                 <UiDropdownMenuContent align="end" class="w-72">
-                  <UiDropdownMenuLabel>会改动编辑区或版本线</UiDropdownMenuLabel>
-                  <UiDropdownMenuItem variant="destructive" class="items-start"
-                    :disabled="Boolean(busy) || writeLocked" @select="open('checkout', $event, item, rowMenuTrigger)">
-                    <span class="flex flex-col gap-0.5">
-                      <span>恢复到此版本</span>
-                      <span class="text-xs font-normal opacity-70">用该版本内容替换编辑区</span>
-                    </span>
-                  </UiDropdownMenuItem>
                   <UiDropdownMenuItem class="items-start"
                     :disabled="Boolean(busy) || writeLocked || !item.parentCommits?.length"
                     @select="open('revert', $event, item, rowMenuTrigger)">
                     <span class="flex flex-col gap-0.5">
                       <span>以该版本内容新建保存</span>
                       <span class="text-xs font-normal opacity-70">创建新版本，保留现有记录</span>
+                    </span>
+                  </UiDropdownMenuItem>
+                  <UiDropdownMenuItem :disabled="Boolean(busy)" @select="inspect(item, $event, rowMenuTrigger)">版本诊断</UiDropdownMenuItem>
+                  <UiDropdownMenuSeparator />
+                  <UiDropdownMenuLabel>会改动编辑区或版本线</UiDropdownMenuLabel>
+                  <UiDropdownMenuItem variant="destructive" class="items-start"
+                    :disabled="Boolean(busy) || writeLocked" @select="open('checkout', $event, item, rowMenuTrigger)">
+                    <span class="flex flex-col gap-0.5">
+                      <span>恢复到此版本</span>
+                      <span class="text-xs font-normal opacity-70">用该版本内容替换编辑区</span>
                     </span>
                   </UiDropdownMenuItem>
                   <UiDropdownMenuItem variant="destructive" class="items-start"
@@ -440,8 +448,6 @@ async function submit() {
                       <span class="text-xs font-normal opacity-70">改写版本线，可能隐藏后续版本</span>
                     </span>
                   </UiDropdownMenuItem>
-                  <UiDropdownMenuSeparator />
-                  <UiDropdownMenuItem :disabled="Boolean(busy)" @select="inspect(item, $event, rowMenuTrigger)">版本诊断</UiDropdownMenuItem>
                 </UiDropdownMenuContent>
               </UiDropdownMenu>
             </div>
@@ -458,11 +464,11 @@ async function submit() {
           <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
             <UiField class="gap-1">
               <UiFieldLabel for="range-from" class="text-xs">较早版本</UiFieldLabel>
-              <select id="range-from" v-model="from" :disabled="Boolean(busy)" class="h-8 w-full min-w-0 border bg-background px-2 text-[13px]"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">版本 {{ shortCommit(item.id) }} · {{ item.message }}</option></select>
+              <UiSelect id="range-from" v-model="from" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">版本 {{ shortCommit(item.id) }} · {{ item.message }}</option></UiSelect>
             </UiField>
             <UiField class="gap-1">
               <UiFieldLabel for="range-to" class="text-xs">较晚版本</UiFieldLabel>
-              <select id="range-to" v-model="to" :disabled="Boolean(busy)" class="h-8 w-full min-w-0 border bg-background px-2 text-[13px]"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">版本 {{ shortCommit(item.id) }} · {{ item.message }}</option></select>
+              <UiSelect id="range-to" v-model="to" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">版本 {{ shortCommit(item.id) }} · {{ item.message }}</option></UiSelect>
             </UiField>
           </div>
           <UiButton type="submit" variant="outline" size="sm" class="w-full" :disabled="Boolean(busy) || !from || !to || from === to">比较</UiButton>
@@ -526,7 +532,7 @@ async function submit() {
     </UiSheet>
 
     <UiDialog :open="operation !== null" @update:open="!$event && !busy && (operation = null)">
-      <UiDialogContent @interact-outside.prevent @escape-key-down="busy && $event.preventDefault()" @close-auto-focus="restoreActionFocus($event, trigger, mainHeading)">
+      <UiDialogContent :show-close-button="!busy" @interact-outside.prevent @escape-key-down="busy && $event.preventDefault()" @close-auto-focus="restoreActionFocus($event, trigger, mainHeading)">
         <UiDialogHeader>
           <UiDialogTitle>{{ action?.title }}</UiDialogTitle><UiDialogDescription>{{ action?.description }}</UiDialogDescription>
         </UiDialogHeader>
@@ -536,18 +542,18 @@ async function submit() {
           </UiField>
           <UiField v-if="operation === 'merge'">
             <UiFieldLabel for="merge-source">源版本线</UiFieldLabel>
-            <select id="merge-source" v-model="source" :disabled="Boolean(busy)" class="h-8 border bg-background px-2"><option value="">选择源版本线</option><option v-for="name in branches" :key="name">{{ name }}</option></select>
+            <UiSelect id="merge-source" v-model="source" :disabled="Boolean(busy)"><option value="">选择源版本线</option><option v-for="name in branches" :key="name">{{ name }}</option></UiSelect>
           </UiField>
           <UiField v-if="operation === 'merge' || operation === 'switch'">
             <UiFieldLabel for="version-target">目标版本线</UiFieldLabel>
-            <select id="version-target" v-model="target" :disabled="Boolean(busy)" class="h-8 border bg-background px-2"><option v-for="name in branches" :key="name">{{ name }}</option></select>
+            <UiSelect id="version-target" v-model="target" :disabled="Boolean(busy)"><option v-for="name in branches" :key="name">{{ name }}</option></UiSelect>
           </UiField>
           <details v-if="operation === 'merge' && sourceSnapshot" class="border p-2 text-sm">
             <summary>核对源内容 · 版本 {{ shortCommit(sourceSnapshot.id) }} → 版本 {{ shortCommit(branchTips[target]) }}</summary>
             <pre class="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-words">{{ sourceSnapshot.content }}</pre>
           </details>
           <label v-if="operation === 'merge'" class="flex items-start gap-2 text-sm">
-            <input v-model="confirmed" type="checkbox" :disabled="Boolean(busy)" class="mt-1">
+            <UiCheckbox id="confirm-version-action" :model-value="confirmed" :disabled="Boolean(busy)" class="mt-1" @update:model-value="confirmed = $event === true" />
             我已核对源内容，确认合并
           </label>
           <UiField v-if="operation === 'stash'">
@@ -570,6 +576,10 @@ async function submit() {
             <p class="font-medium">目标版本摘要</p>
             <pre tabindex="0" aria-label="目标版本摘要" class="max-h-32 overflow-auto whitespace-pre-wrap wrap-anywhere border p-2">{{ selection.content ? selection.content.slice(0, 400) + (selection.content.length > 400 ? '…' : '') : '（正文为空）' }}</pre>
           </div>
+          <label v-if="operation === 'reset' || operation === 'checkout'" for="confirm-version-action" class="flex items-start gap-2 text-sm">
+            <UiCheckbox id="confirm-version-action" :model-value="confirmed" :disabled="Boolean(busy)" class="mt-1" @update:model-value="confirmed = $event === true" />
+            我已核对目标版本，确认替换当前正文
+          </label>
           <UiDialogFooter>
             <UiButton type="button" variant="outline" :disabled="Boolean(busy)" @click="operation = null">取消</UiButton>
             <UiButton type="submit" :variant="action?.destructive ? 'destructive' : 'default'" :disabled="!canConfirm">{{ busy ? '正在处理…' : action?.title }}</UiButton>

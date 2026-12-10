@@ -12,24 +12,30 @@ test('role authorization renders the checked state of a nested action', async (t
   const vite = await viewServer(t)
   const { default: PermissionBranch } = await vite.ssrLoadModule('/src/components/roles/PermissionBranch.vue')
   const { installComponents, ui } = await vite.ssrLoadModule('/src/ui-components.ts')
-  const { permissionTree } = await vite.ssrLoadModule('/src/lib/roles.ts')
+  const { filterPermissionTree, partiallySelectedPermissions, permissionTree } = await vite.ssrLoadModule('/src/lib/roles.ts')
   const [node] = permissionTree([{
     id: 21,
     permission: 'reports.view',
     meta: { metaTitle: '报表', type: 'C' },
-    children: [{
-      id: 22,
-      permission: 'reports.export',
-      meta: { metaTitle: '导出报表', type: 'F' },
-    }],
+    children: [
+      { id: 22, permission: 'reports.export', meta: { metaTitle: '导出报表', type: 'F' } },
+      { id: 23, permission: 'reports.share', meta: { metaTitle: '共享报表', type: 'F' } },
+    ],
   }])
-  const app = createSSRApp(PermissionBranch, { node, selected: [21, 22], collapsed: [] })
-  installComponents(app, ui)
-  const html = await renderToString(app)
-
-  const action = html.match(/<[^>]*\baria-label="授权导出报表"[^>]*>/)?.[0] ?? ''
-  assert.match(action, /\brole="checkbox"/)
-  assert.match(action, /\baria-checked="true"/)
+  async function render(selected, query = '') {
+    const [visible] = filterPermissionTree([node], query, null)
+    const partial = partiallySelectedPermissions([node], selected)
+    const app = createSSRApp(PermissionBranch, { node: visible, selected, partial, collapsed: [] })
+    installComponents(app, ui)
+    return renderToString(app)
+  }
+  const checkbox = (html, label) => html.match(new RegExp(`<[^>]*aria-label="授权${label}"[^>]*>`))?.[0] ?? ''
+  const filtered = await render([21, 22], '导出')
+  assert.match(checkbox(filtered, '导出报表'), /\brole="checkbox"/)
+  assert.match(checkbox(filtered, '导出报表'), /aria-checked="true"/)
+  assert.match(checkbox(filtered, '报表'), /aria-checked="mixed"/)
+  assert.equal(checkbox(filtered, '共享报表'), '')
+  assert.match(checkbox(await render([21, 22, 23]), '报表'), /aria-checked="true"/)
 })
 
 function renderView(component, props, location = {}) {
@@ -320,6 +326,8 @@ test('confirmed menu changes and manual readback refresh navigation without losi
   assert.equal(findMenu(session.state.value.menus, oldPath)?.title, '测试独立菜单')
   assert.equal(await canNavigate(oldPath), true)
 
+  assert.equal(byLabel('编辑测试独立菜单').tag, 'button')
+  assert.equal(byLabel('测试独立菜单的更多操作').tag, 'button')
   click(byLabel('编辑测试独立菜单'))
   await nextTick()
   byId('menu-title').props['onUpdate:modelValue']('新菜单名称')
@@ -331,7 +339,7 @@ test('confirmed menu changes and manual readback refresh navigation without losi
   assert.equal((await canNavigate(oldPath)).params.code, '403')
   assert.equal(sessionReads, 2)
 
-  await click(byLabel('删除新菜单名称'))
+  await byLabel('删除新菜单名称').props.onSelect()
   await flushView()
   await click(button('删除菜单'))
   await flushView()
@@ -348,7 +356,7 @@ test('confirmed menu changes and manual readback refresh navigation without losi
   deleteConfirmed = true
   refreshFails = true
   deleteAccepted = false
-  await click(byLabel('删除新菜单名称'))
+  await byLabel('删除新菜单名称').props.onSelect()
   await flushView()
   await click(button('删除菜单'))
   await flushView()

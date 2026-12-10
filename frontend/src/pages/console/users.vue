@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { RiAddLine, RiArrowRightSLine, RiRefreshLine, RiSearchLine } from '@remixicon/vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { Add01Icon, ArrowRight01Icon, RefreshIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import { getUserManageInfo } from '@/api/user/user'
 import { getRoleList } from '@/api/role/role'
 import { userPage, userPageNumber, userRoles, userTime } from '@/lib/users'
@@ -38,6 +37,7 @@ function userFilters(): UserBaseInfo {
   }
 }
 const applied = shallowRef(userFilters())
+const extraFilterCount = computed(() => Number(applied.value.roleId !== undefined) + Number(applied.value.status !== undefined))
 const emptyFilters = { name: '', roleId: null, status: 'all' } as const
 const users = shallowRef<ManagedUser[]>([])
 const roles = shallowRef<UserRole[]>([])
@@ -277,8 +277,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         <p class="text-xs text-muted-foreground">管理账号、角色与访问状态。</p>
       </div>
       <UiButton size="sm" :disabled="editingUnavailable" @click="openEditor($event, 'create')"
-        ><HugeiconsIcon
-          :icon="Add01Icon"
+        ><RiAddLine
           class="size-3.5"
           data-icon="inline-start"
           aria-hidden="true"
@@ -316,7 +315,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       @submit.prevent="search"
     >
       <UiField class="min-w-0 flex-1 gap-1 sm:w-56 sm:flex-none"
-        ><UiFieldLabel for="users-search" class="text-xs sr-only sm:not-sr-only">姓名</UiFieldLabel
+        ><UiFieldLabel for="users-search" class="text-xs">姓名</UiFieldLabel
         ><UiInput
           id="users-search"
           v-model="filters.name"
@@ -334,7 +333,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         :aria-expanded="filtersExpanded"
         aria-controls="users-extra-filters"
         @click="filtersExpanded = !filtersExpanded"
-      >筛选</UiButton>
+      >筛选<span v-if="extraFilterCount">（{{ extraFilterCount }}）</span></UiButton>
       <div
         v-show="!mobile || filtersExpanded"
         id="users-extra-filters"
@@ -370,8 +369,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         >
         <div class="flex gap-2">
           <UiButton type="submit" variant="outline" size="sm" :aria-disabled="pending || sessionChanged"
-            ><HugeiconsIcon
-              :icon="Search01Icon"
+            ><RiSearchLine
               class="size-3.5"
               data-icon="inline-start"
               aria-hidden="true"
@@ -394,8 +392,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           </span>
         </h2>
         <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending || sessionChanged" :aria-busy="pending" aria-label="刷新用户列表" title="刷新用户列表" @click="refreshUsers"
-          ><HugeiconsIcon
-            :icon="RefreshIcon"
+          ><RiRefreshLine
             class="size-4"
             :class="{ 'motion-safe:animate-spin': pending }"
             aria-hidden="true"
@@ -468,11 +465,11 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               class="shrink-0"
               :tone="user.status === 1 ? 'success' : 'neutral'"
             >{{ user.status === 1 ? '启用' : user.status === 0 ? '停用' : '未知' }}</StatusBadge>
-            <HugeiconsIcon :icon="ArrowRight01Icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <RiArrowRightSLine class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         </li>
       </ul>
-      <UiTable v-else class="text-[13px]">
+      <UiTable v-else class="text-sm">
         <UiTableCaption class="sr-only">用户账户、角色、状态与操作</UiTableCaption>
         <UiTableHeader
           ><UiTableRow class="border-b-[0.5px]"
@@ -481,7 +478,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             ><UiTableHead class="h-8 px-3 text-center text-xs">状态</UiTableHead
             ><UiTableHead class="hidden h-8 px-3 text-right text-xs xl:table-cell">创建日期</UiTableHead
             ><UiTableHead
-              class="sticky right-0 z-10 h-8 w-28 min-w-28 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
+              class="sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-linear-to-l before:from-border/45 before:to-transparent z-10 h-8 w-28 min-w-28 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
               >操作</UiTableHead
             ></UiTableRow
           ></UiTableHeader
@@ -497,7 +494,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                   <div class="flex min-w-0 items-center gap-2">
                     <UiButton
                       variant="link"
-                      class="h-5 min-w-0 justify-start truncate p-0 text-left text-[13px] font-medium leading-5"
+                      class="min-h-8 min-w-0 justify-start truncate p-0 text-left text-sm font-medium leading-5"
                       :title="user.name || '未命名用户'"
                       @click="openEditor($event, 'view', user)"
                       >{{ user.name || '未命名用户' }}</UiButton
@@ -536,7 +533,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               ><time v-if="user.createTime" :datetime="user.createTime">{{ userTime(user.createTime) }}</time><template v-else>—</template></UiTableCell
             >
             <UiTableCell
-              class="sticky right-0 z-10 w-28 min-w-28 border-l-[0.5px] border-border/70 bg-inherit px-1 text-center"
+              class="sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-linear-to-l before:from-border/45 before:to-transparent z-10 w-28 min-w-28 border-l-[0.5px] border-border/70 bg-inherit px-1 text-center"
               ><div class="flex justify-center gap-1">
                 <UiButton
                   variant="ghost"

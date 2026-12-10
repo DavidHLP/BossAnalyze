@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { RiArrowDownSLine } from '@remixicon/vue'
 import { computed } from 'vue'
+import UiComboboxTrigger from '@/components/ui/combobox/ComboboxTrigger.vue'
 import type { UserRole } from '@/lib/users'
 const props = defineProps<{
   modelValue: number | null
@@ -45,6 +47,7 @@ function choose(value: unknown) {
     :aria-invalid="invalid"
     :aria-describedby="describedBy"
     class="flex flex-wrap gap-x-4 gap-y-3"
+    :class="{ 'min-h-8 items-center': allowAll }"
     @update:model-value="choose"
   >
     <label
@@ -65,8 +68,8 @@ function choose(value: unknown) {
     open-on-click
     @update:model-value="choose"
   >
-    <UiComboboxAnchor :id="id" class="w-full"
-      ><UiComboboxInput
+    <UiComboboxAnchor :id="id" class="w-full [&_[data-slot=input-group]]:w-full">
+      <UiComboboxInput
         :aria-label="label"
         :aria-required="required"
         :aria-invalid="invalid"
@@ -77,7 +80,18 @@ function choose(value: unknown) {
         }"
         placeholder="搜索并选择角色"
         @keydown.enter="assignment && $event.preventDefault()"
-    /></UiComboboxAnchor>
+      >
+        <template #trailing>
+          <UiComboboxTrigger
+            tabindex="-1"
+            :aria-label="`展开或收起${label}选项`"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+          >
+            <RiArrowDownSLine aria-hidden="true" />
+          </UiComboboxTrigger>
+        </template>
+      </UiComboboxInput>
+    </UiComboboxAnchor>
     <UiComboboxList
       ><UiComboboxViewport
         ><UiComboboxEmpty>未找到角色</UiComboboxEmpty

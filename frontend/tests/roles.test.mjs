@@ -7,6 +7,7 @@ import {
   filterPermissionTree,
   isDefaultRole,
   managedRoles,
+  partiallySelectedPermissions,
   permissionTree,
   permissionRows,
   roleDraft,
@@ -69,7 +70,10 @@ test('tree retains disabled and action nodes but rejects duplicate or unrepresen
 })
 
 test('selecting a leaf includes its ancestors without automatically granting siblings', () => {
-  assert.deepEqual(togglePermission(tree, [], 13, true), [10, 12, 13])
+  const selected = togglePermission(tree, [], 13, true)
+  assert.deepEqual(selected, [10, 12, 13])
+  assert.deepEqual(partiallySelectedPermissions(tree, selected), new Set([10]))
+  assert.deepEqual(partiallySelectedPermissions(tree, []), new Set())
   assert.deepEqual(selectionPermissions(tree, [13]), ['console.view', 'roles.edit', 'roles.view'])
   assert.deepEqual(togglePermission(tree, [10, 11, 12, 13], 12, false), [10, 11])
   assert.deepEqual(togglePermission(tree, [10, 11, 12, 13], 10, false), [])

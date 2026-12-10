@@ -2,8 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { Cancel01Icon } from '@hugeicons/core-free-icons'
+import { RiCloseLine } from '@remixicon/vue'
 import { withSessionOwner } from '@/lib/session'
 import { mutationResultUnknown, sessionChangedMessage, unknownWriteMessage } from '@/lib/rbac-mutations'
 import { addUser, updateUser } from '@/api/user/user'
@@ -49,11 +48,7 @@ watch(() => draft.email, () => { emailError.value = undefined })
 const submitted = ref(false)
 const touched = reactive<Record<string, boolean>>({})
 const discardOpen = ref(false)
-const discardPrompt = ref<HTMLElement | null>(null)
 let discardTrigger: HTMLElement | null = null
-watch(discardOpen, (open) => {
-  if (open) discardPrompt.value?.focus()
-}, { flush: 'post' })
 function requestDiscard() {
   if (discardOpen.value) return
   discardTrigger = typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null
@@ -115,8 +110,7 @@ function escape(event: Event) {
 function cancelDiscard(restoreFocus = true) {
   discardOpen.value = false
   destination.value = null
-  if (restoreFocus) discardTrigger?.focus()
-  discardTrigger = null
+  if (!restoreFocus) discardTrigger = null
 }
 async function discard() {
   const target = destination.value
@@ -245,25 +239,21 @@ async function save() {
         class="absolute right-4 top-4"
         :disabled="saving"
         @click="close"
-        ><HugeiconsIcon :icon="Cancel01Icon" aria-hidden="true"
+        ><RiCloseLine aria-hidden="true"
       /></UiButton>
 
-      <div
-        v-if="discardOpen"
-        ref="discardPrompt"
-        tabindex="-1"
-        role="group"
-        aria-label="放弃未保存的修改？"
-        class="mx-4 mt-3 shrink-0 space-y-2 rounded-md border border-border bg-muted p-3"
-        @keydown.esc.stop.prevent="cancelDiscard()"
-      >
-        <p class="text-sm font-medium">放弃未保存的修改？</p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <UiButton type="button" variant="ghost" class="text-destructive hover:text-destructive"
-            @click="discard">放弃修改</UiButton>
-          <UiButton type="button" variant="secondary" @click="cancelDiscard()">继续编辑</UiButton>
-        </div>
-      </div>
+      <UiDialog :open="discardOpen" @update:open="!$event && cancelDiscard()">
+        <UiDialogContent :show-close-button="false" @interact-outside.prevent @close-auto-focus.prevent="discardTrigger?.focus()">
+          <UiDialogHeader>
+            <UiDialogTitle>放弃未保存的修改？</UiDialogTitle>
+            <UiDialogDescription>本次编辑将丢失。</UiDialogDescription>
+          </UiDialogHeader>
+          <UiDialogFooter>
+            <UiButton type="button" variant="outline" @click="cancelDiscard()">继续编辑</UiButton>
+            <UiButton type="button" variant="destructive" @click="discard">放弃修改</UiButton>
+          </UiDialogFooter>
+        </UiDialogContent>
+      </UiDialog>
       <UiAlert v-if="sessionChanged && mode !== 'view'" variant="destructive" role="alert" class="mx-4 mt-3 w-auto shrink-0">
         <UiAlertDescription>{{ sessionChangedMessage }}</UiAlertDescription>
       </UiAlert>
@@ -472,7 +462,7 @@ async function save() {
         }}</UiButton>
         <UiButton
           v-if="mode !== 'view'"
-          type="submit"
+          type="submit" :loading="saving"
           form="user-editor-form"
           :aria-disabled="saving || rolesUnavailable || discardOpen || sessionChanged || writeUnconfirmed"
           >{{ saving ? '正在保存…' : creating ? '创建用户' : '保存更改' }}</UiButton
