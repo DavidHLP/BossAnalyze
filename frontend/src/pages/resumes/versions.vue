@@ -389,7 +389,7 @@ async function submit() {
           <div class="flex min-w-0 flex-wrap items-center gap-1">
             <UiButton variant="outline" size="sm" :aria-pressed="mode === 'all'" :disabled="Boolean(busy)" @click="mode = 'all'">全部版本</UiButton>
             <UiButton variant="outline" size="sm" :aria-pressed="mode === 'recent'" :disabled="Boolean(busy)" @click="readRecent">最近 10 个版本</UiButton>
-            <UiSelect v-if="advancedOpen" v-model="filter" aria-label="筛选版本线">
+            <UiSelect v-if="advancedOpen" v-model="filter" wrapper-class="w-auto" class="h-8" aria-label="筛选版本线">
               <option value="">全部版本线</option><option v-for="name in branches" :key="name">{{ name }}</option>
             </UiSelect>
             <UiButton variant="ghost" size="icon-sm" :disabled="Boolean(busy)" aria-label="刷新版本记录" title="刷新版本记录" @click="refresh()"><RiRefreshLine aria-hidden="true" /></UiButton>
@@ -552,7 +552,7 @@ async function submit() {
             <summary>核对源内容 · 版本 {{ shortCommit(sourceSnapshot.id) }} → 版本 {{ shortCommit(branchTips[target]) }}</summary>
             <pre class="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-words">{{ sourceSnapshot.content }}</pre>
           </details>
-          <label v-if="operation === 'merge'" class="flex items-start gap-2 text-sm">
+          <label v-if="operation === 'merge'" for="confirm-version-action" class="flex items-start gap-2 text-sm">
             <UiCheckbox id="confirm-version-action" :model-value="confirmed" :disabled="Boolean(busy)" class="mt-1" @update:model-value="confirmed = $event === true" />
             我已核对源内容，确认合并
           </label>
@@ -582,7 +582,7 @@ async function submit() {
           </label>
           <UiDialogFooter>
             <UiButton type="button" variant="outline" :disabled="Boolean(busy)" @click="operation = null">取消</UiButton>
-            <UiButton type="submit" :variant="action?.destructive ? 'destructive' : 'default'" :disabled="!canConfirm">{{ busy ? '正在处理…' : action?.title }}</UiButton>
+            <UiButton type="submit" :variant="action?.destructive ? 'destructive' : 'default'" :disabled="!busy && !canConfirm" :loading="Boolean(busy)">{{ busy ? '正在处理…' : action?.title }}</UiButton>
           </UiDialogFooter>
         </form>
       </UiDialogContent>

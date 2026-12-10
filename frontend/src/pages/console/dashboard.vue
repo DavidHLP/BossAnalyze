@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RiDatabase2Line, RiGlobalLine, RiRefreshLine, RiTerminalBoxLine, RiTimeLine } from '@remixicon/vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { DialogTrigger } from 'reka-ui'
+import { DialogTrigger } from '@/components/ui/dialog'
 import { getDashboardStats } from '@/api/log/accesslog'
 import { settingsFailure } from '@/lib/settings'
 import { dashboardSnapshot, formatPercentage, peakVisits, snapshotScope, snapshotTime, visitShare } from '@/lib/dashboard'
@@ -68,7 +68,7 @@ onMounted(load)
           </time>
         </p>
         <UiDialog>
-          <DialogTrigger as-child><UiButton variant="link" size="sm" class="px-0">统计口径</UiButton></DialogTrigger>
+          <DialogTrigger as-child><UiButton type="button" variant="ghost" size="sm">统计口径</UiButton></DialogTrigger>
           <UiDialogContent>
             <UiDialogHeader>
               <UiDialogTitle>统计口径</UiDialogTitle>

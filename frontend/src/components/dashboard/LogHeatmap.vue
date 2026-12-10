@@ -74,7 +74,7 @@ function move(event: KeyboardEvent, rowIndex: number, columnIndex: number) {
         <UiButton size="sm" :variant="mode === 'hours' ? 'secondary' : 'outline'" :aria-pressed="mode === 'hours'" @click="mode = 'hours'">小时热力</UiButton>
         <UiButton size="sm" :variant="mode === 'minutes' ? 'secondary' : 'outline'" :aria-pressed="mode === 'minutes'" @click="mode = 'minutes'">分钟热力</UiButton>
       </div>
-      <UiSelect v-if="mode === 'minutes' && minuteHours.length" v-model="minuteHour" class="h-8" aria-label="选择分钟热力的小时">
+      <UiSelect v-if="mode === 'minutes' && minuteHours.length" v-model="minuteHour" wrapper-class="w-auto" class="h-8" aria-label="选择分钟热力的小时">
         <option v-for="hour in minuteHours" :key="hour" :value="hour">{{ hour }} 时</option>
       </UiSelect>
     </div>

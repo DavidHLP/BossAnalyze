@@ -458,7 +458,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                     class="size-3.5"
                     :class="{ 'rotate-90': filtering || !collapsed.includes(row.node.id) }"
                     aria-hidden="true" /></UiButton
-                ><span v-else class="hidden w-8 shrink-0 sm:block" aria-hidden="true" />
+                ><span v-else class="hidden w-6 shrink-0 sm:block" aria-hidden="true" />
                 <div class="min-w-0 flex-1">
                   <div class="flex min-w-0 items-center gap-2">
                     <UiButton

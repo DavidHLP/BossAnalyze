@@ -4,12 +4,15 @@ import { cn } from 'cn'
 import type { HTMLAttributes } from 'vue'
 
 defineOptions({ inheritAttrs: false })
-defineProps<{ class?: HTMLAttributes['class'] }>()
+withDefaults(defineProps<{
+  class?: HTMLAttributes['class']
+  wrapperClass?: HTMLAttributes['class']
+}>(), { wrapperClass: 'w-full' })
 const model = defineModel<T>()
 </script>
 
 <template>
-  <span class="relative inline-flex w-full min-w-0">
+  <span :class="cn('relative inline-flex min-w-0', wrapperClass)">
     <select
       v-model="model"
       v-bind="$attrs"

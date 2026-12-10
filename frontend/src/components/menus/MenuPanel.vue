@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { RiArrowDownSLine, RiCloseLine } from '@remixicon/vue'
+import DiscardConfirmDialog from '@/components/DiscardConfirmDialog.vue'
 import { withSessionOwner } from '@/lib/session'
 import { addRouter, editRouter, getUserRoutes } from '@/api/router/router'
 import { getRoleList } from '@/api/auth/auth'
@@ -272,18 +273,12 @@ async function save() {
         @click="close"
         ><RiCloseLine aria-hidden="true"
       /></UiButton>
-      <UiDialog :open="discardOpen" @update:open="!$event && cancelDiscard()">
-        <UiDialogContent :show-close-button="false" @interact-outside.prevent @close-auto-focus.prevent="discardTrigger?.focus()">
-          <UiDialogHeader>
-            <UiDialogTitle>放弃未保存的修改？</UiDialogTitle>
-            <UiDialogDescription>本次编辑将丢失。</UiDialogDescription>
-          </UiDialogHeader>
-          <UiDialogFooter>
-            <UiButton type="button" variant="outline" @click="cancelDiscard()">继续编辑</UiButton>
-            <UiButton type="button" variant="destructive" @click="discard">放弃修改</UiButton>
-          </UiDialogFooter>
-        </UiDialogContent>
-      </UiDialog>
+      <DiscardConfirmDialog
+        :open="discardOpen"
+        @cancel="cancelDiscard()"
+        @discard="discard"
+        @close-auto-focus="discardTrigger?.focus()"
+      />
       <UiAlert v-if="sessionChanged && mode !== 'view'" variant="destructive" role="alert" class="mx-4 mt-3 w-auto shrink-0">
         <UiAlertDescription>{{ sessionChangedMessage }}</UiAlertDescription>
       </UiAlert>
@@ -492,23 +487,23 @@ async function save() {
         </section>
         <component
           v-for="group in [
-            { title: '路由配置', fields: routeFields, advanced: false },
-            { title: '仅保存元数据（当前不生效）', fields: metadataFields, advanced: true },
+            { title: '路由配置', fields: routeFields, metadataOnly: false },
+            { title: '仅保存元数据（当前不生效）', fields: metadataFields, metadataOnly: true },
           ]"
-          :is="group.advanced ? 'UiCollapsible' : 'section'"
+          :is="group.metadataOnly ? 'UiCollapsible' : 'section'"
           :key="group.title"
-          :open="group.advanced ? metadataOpen : undefined"
+          :open="group.metadataOnly ? metadataOpen : undefined"
           class="border-t border-border pt-5"
           @update:open="metadataOpen = $event"
         >
-          <UiCollapsibleTrigger v-if="group.advanced" as-child>
+          <UiCollapsibleTrigger v-if="group.metadataOnly" as-child>
             <UiButton type="button" variant="ghost" size="sm" class="group px-0">
               <RiArrowDownSLine class="group-data-open:rotate-180" aria-hidden="true" />
               {{ group.title }}
             </UiButton>
           </UiCollapsibleTrigger>
           <h3 v-else class="text-sm font-medium">{{ group.title }}</h3>
-          <component :is="group.advanced ? 'UiCollapsibleContent' : 'div'" class="mt-4 space-y-4">
+          <component :is="group.metadataOnly ? 'UiCollapsibleContent' : 'div'" class="mt-4 space-y-4">
             <UiField v-for="field in group.fields" :key="field.key">
               <UiFieldLabel :for="`menu-${field.key}`">{{ field.label }}<span v-if="field.required" aria-hidden="true"> *</span></UiFieldLabel>
               <UiInput
@@ -525,7 +520,7 @@ async function save() {
                 {{ errors[field.key] }}
               </UiFieldError>
             </UiField>
-            <template v-if="!group.advanced">
+            <template v-if="!group.metadataOnly">
               <fieldset class="space-y-3 rounded-lg border border-border p-4">
                 <legend class="px-1 text-sm font-medium">生效可见性开关</legend>
                 <label v-for="field in visibilityFlags" :key="field.key" class="flex items-start gap-3 text-sm">

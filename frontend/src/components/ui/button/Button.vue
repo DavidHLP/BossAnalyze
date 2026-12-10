@@ -7,6 +7,8 @@ import { cn } from 'cn'
 import { Primitive } from 'reka-ui'
 import { buttonVariants } from '.'
 
+defineOptions({ inheritAttrs: false })
+
 interface Props extends PrimitiveProps {
   loading?: boolean
   variant?: ButtonVariants['variant']
@@ -17,19 +19,26 @@ interface Props extends PrimitiveProps {
 const props = withDefaults(defineProps<Props>(), {
   as: 'button',
 })
+
+function guardClick(event: MouseEvent) {
+  if (!props.loading) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
 </script>
 
 <template>
   <Primitive
     data-slot="button"
-    v-bind="loading ? { 'aria-busy': true } : {}"
     :data-variant="variant"
     :data-size="size"
     :as="as"
     :as-child="asChild"
     :class="cn(buttonVariants({ variant, size }), props.class)"
+    @click.capture="guardClick"
+    v-bind="{ ...$attrs, ...(loading ? { 'aria-busy': true, 'aria-disabled': true } : {}) }"
   >
-    <RiLoader4Line v-if="loading" aria-hidden="true" class="motion-safe:animate-spin" />
+    <RiLoader4Line v-if="loading && !asChild" aria-hidden="true" class="motion-safe:animate-spin" />
     <slot />
   </Primitive>
 </template>

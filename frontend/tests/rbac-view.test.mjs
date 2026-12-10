@@ -8,6 +8,35 @@ import { compileScript, parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { matchedRouteKey, routeLocationKey, routerKey } from 'vue-router'
 
+test('a loading button blocks activation without disabling its slotted action', async (t) => {
+  const vite = await viewServer(t)
+  const { default: Button } = await vite.ssrLoadModule('/src/components/ui/button/Button.vue.view-test.ts')
+  const clicked = t.mock.fn()
+  const props = reactive({ asChild: true, loading: true, 'aria-disabled': false })
+  const View = defineComponent({
+    setup: () => () => h(Button, props, () => h('a', { href: '/next', onClick: clicked }, '下一步')),
+  })
+  const { app, find } = renderView(View, {})
+  t.after(() => app.unmount())
+  const link = find((element) => element.tag === 'a')
+  const activation = new EventTarget()
+  activation.addEventListener('click', link.props.onClickCapture, { capture: true })
+  activation.addEventListener('click', link.props.onClick)
+
+  assert.equal(link.props['aria-busy'], true)
+  assert.equal(link.props['aria-disabled'], true)
+  assert.equal(link.props.disabled, undefined)
+  assert.equal(find((element) => element.tag === 'svg'), undefined)
+  assert.equal(activation.dispatchEvent(new Event('click', { cancelable: true })), false)
+  assert.equal(clicked.mock.callCount(), 0)
+
+  props.loading = false
+  await nextTick()
+  assert.equal(link.props['aria-disabled'], false)
+  assert.equal(activation.dispatchEvent(new Event('click', { cancelable: true })), true)
+  assert.equal(clicked.mock.callCount(), 1)
+})
+
 test('role authorization renders the checked state of a nested action', async (t) => {
   const vite = await viewServer(t)
   const { default: PermissionBranch } = await vite.ssrLoadModule('/src/components/roles/PermissionBranch.vue')
@@ -126,7 +155,7 @@ async function viewServer(t) {
       enforce: 'pre',
       resolveId(id, importer) {
         if (importer?.includes('.view-test.ts')) {
-          const component = id.match(/\/components\/(menus\/MenuPanel|roles\/RolePanel|users\/(?:UserEditor|DeleteUserDialog|RolePicker)|resumes\/Resume\w+)\.vue$/)
+          const component = id.match(/\/components\/(DiscardConfirmDialog|menus\/MenuPanel|roles\/RolePanel|users\/(?:UserEditor|DeleteUserDialog|RolePicker)|resumes\/Resume\w+)\.vue$/)
           if (component) id = `/src/components/${component[1]}.vue.view-test.ts`
           else if (id === './RolePicker.vue') id = '/src/components/users/RolePicker.vue.view-test.ts'
           else if (id === './PermissionBranch.vue') id = '/src/components/roles/PermissionBranch.vue.view-test.ts'
@@ -688,6 +717,23 @@ test('uncertain user writes stay locked across reopening, while code 1006 permit
     await nextTick()
     await submit(editor)
     assert.deepEqual(writes, ['/api/user/addUser'])
+    const restoreFocus = t.mock.fn()
+    document.activeElement = { focus: restoreFocus }
+    click(button('取消'))
+    await nextTick()
+    const discardDialog = find((element) => element.props.onCloseAutoFocus && !element.props.onEscapeKeyDown &&
+      elementText(element).includes('放弃未保存的修改？'))
+    const outside = new Event('interactOutside', { cancelable: true })
+    discardDialog.props.onInteractOutside(outside)
+    assert.equal(outside.defaultPrevented, true)
+    click(button('继续编辑'))
+    await nextTick()
+    const closeFocus = new Event('closeAutoFocus', { cancelable: true })
+    discardDialog.props.onCloseAutoFocus(closeFocus)
+    assert.equal(closeFocus.defaultPrevented, true)
+    assert.equal(restoreFocus.mock.callCount(), 1)
+    assert.ok(byId(editor))
+
     click(button('取消'))
     await nextTick()
     click(button('放弃修改'))

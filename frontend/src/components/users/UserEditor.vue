@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { RiCloseLine } from '@remixicon/vue'
+import DiscardConfirmDialog from '@/components/DiscardConfirmDialog.vue'
 import { withSessionOwner } from '@/lib/session'
 import { mutationResultUnknown, sessionChangedMessage, unknownWriteMessage } from '@/lib/rbac-mutations'
 import { addUser, updateUser } from '@/api/user/user'
@@ -242,18 +243,12 @@ async function save() {
         ><RiCloseLine aria-hidden="true"
       /></UiButton>
 
-      <UiDialog :open="discardOpen" @update:open="!$event && cancelDiscard()">
-        <UiDialogContent :show-close-button="false" @interact-outside.prevent @close-auto-focus.prevent="discardTrigger?.focus()">
-          <UiDialogHeader>
-            <UiDialogTitle>放弃未保存的修改？</UiDialogTitle>
-            <UiDialogDescription>本次编辑将丢失。</UiDialogDescription>
-          </UiDialogHeader>
-          <UiDialogFooter>
-            <UiButton type="button" variant="outline" @click="cancelDiscard()">继续编辑</UiButton>
-            <UiButton type="button" variant="destructive" @click="discard">放弃修改</UiButton>
-          </UiDialogFooter>
-        </UiDialogContent>
-      </UiDialog>
+      <DiscardConfirmDialog
+        :open="discardOpen"
+        @cancel="cancelDiscard()"
+        @discard="discard"
+        @close-auto-focus="discardTrigger?.focus()"
+      />
       <UiAlert v-if="sessionChanged && mode !== 'view'" variant="destructive" role="alert" class="mx-4 mt-3 w-auto shrink-0">
         <UiAlertDescription>{{ sessionChangedMessage }}</UiAlertDescription>
       </UiAlert>

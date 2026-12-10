@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RiLoader4Line, RiPlayLine, RiRefreshLine, RiTerminalBoxLine } from '@remixicon/vue'
+import { RiPlayLine, RiRefreshLine, RiTerminalBoxLine } from '@remixicon/vue'
 import { computed, onMounted, ref, shallowReactive, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { getCompleteLogStats, getDashboardStats, getHeatMapData, getIpStatistics, triggerLogAnalysis } from '@/api/log/accesslog'
@@ -163,9 +163,8 @@ onMounted(refresh)
             >
               <RiRefreshLine :class="{ 'motion-safe:animate-spin': refreshPending }" aria-hidden="true" />
             </UiButton>
-            <UiButton size="sm" class="tabular-nums" :disabled="!allowed || !trigger.available || remaining > 0" @click="confirmation = true">
-              <RiLoader4Line v-if="starting" data-icon="inline-start" class="motion-safe:animate-spin" aria-hidden="true" />
-              <RiPlayLine v-else data-icon="inline-start" aria-hidden="true" />
+            <UiButton size="sm" class="tabular-nums" :disabled="!allowed || !trigger.available || (!starting && remaining > 0)" :loading="starting" @click="confirmation = true">
+              <RiPlayLine v-if="!starting" data-icon="inline-start" aria-hidden="true" />
               {{ starting ? '正在触发…' : remaining ? `冷却中 · ${remaining}s` : '手动触发日志分析' }}
             </UiButton>
           </div>
@@ -347,7 +346,7 @@ onMounted(refresh)
         <UiDialogHeader><UiDialogTitle>手动触发日志分析</UiDialogTitle><UiDialogDescription>这会在后台启动 Spark 日志重算。受理后将自动检查新快照，最多等待两分钟。</UiDialogDescription></UiDialogHeader>
         <UiDialogFooter>
           <UiButton variant="outline" @click="confirmation = false">取消</UiButton>
-          <UiButton :disabled="!allowed || remaining > 0" @click="start">确认触发</UiButton>
+          <UiButton :disabled="!allowed || (!starting && remaining > 0)" :loading="starting" @click="start">确认触发</UiButton>
         </UiDialogFooter>
       </UiDialogContent>
     </UiDialog>

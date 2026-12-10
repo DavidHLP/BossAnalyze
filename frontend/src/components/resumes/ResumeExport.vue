@@ -461,10 +461,13 @@ async function submit() {
             <span class="break-all font-mono">{{ domain ?? '未配置外部导出地址' }}</span>
           </div>
           <UiField v-if="destination">
-            <UiFieldLabel for="resume-export-format">导出格式</UiFieldLabel>
-            <UiSelect id="resume-export-format" v-model="format" :disabled="pending || complete">
-              <option>PDF</option><option>HTML</option>
-            </UiSelect>
+            <FieldTitle id="resume-export-format-label">导出格式</FieldTitle>
+            <UiRadioGroup id="resume-export-format" v-model="format" aria-labelledby="resume-export-format-label" :disabled="pending || complete" class="flex flex-wrap gap-2">
+              <label v-for="option in ['PDF', 'HTML']" :key="option" class="flex min-h-8 cursor-pointer items-center gap-2 rounded-md border px-2 text-sm has-disabled:cursor-not-allowed">
+                <UiRadioGroupItem :value="option" />
+                {{ option }}
+              </label>
+            </UiRadioGroup>
           </UiField>
           <label v-if="destination && !complete" for="resume-export-consent" class="flex items-start gap-2 text-sm">
             <UiCheckbox id="resume-export-consent" :model-value="accepted" :disabled="pending" class="mt-1" @update:model-value="accepted = $event === true" />
@@ -475,7 +478,7 @@ async function submit() {
             导出服务已返回结果。
             <a v-if="resultUrl" :href="resultUrl" target="_blank" rel="noopener noreferrer" class="underline">打开导出结果</a>
           </p>
-          <UiButton v-if="destination && !complete" type="submit" variant="outline" class="self-start" :disabled="!accepted || pending">{{ pending ? '正在导出…' : '确认外发并导出' }}</UiButton>
+          <UiButton v-if="destination && !complete" type="submit" variant="outline" class="self-start" :disabled="!accepted" :loading="pending">{{ pending ? '正在导出…' : '确认外发并导出' }}</UiButton>
         </form>
       </div>
       <UiSheetFooter class="shrink-0 flex-row justify-end border-t px-6">
