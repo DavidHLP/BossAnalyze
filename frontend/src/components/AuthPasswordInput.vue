@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import { RiEyeLine, RiEyeOffLine } from '@remixicon/vue'
 import { nextTick, ref, useTemplateRef } from 'vue'
-import { ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/vue'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ id: string; label?: string; disabled?: boolean; pending?: boolean }>()
@@ -49,7 +48,7 @@ async function toggle() {
       @pointerdown="keepInputFocus"
       @click="toggle"
     >
-      <HugeiconsIcon :icon="visible ? ViewOffIcon : ViewIcon" aria-hidden="true" />
+      <component :is="visible ? RiEyeOffLine : RiEyeLine" aria-hidden="true" />
     </UiButton>
   </div>
 </template>

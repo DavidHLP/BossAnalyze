@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { RiAccountCircleLine, RiExpandUpDownLine, RiLogoutBoxRLine, RiSettings3Line } from '@remixicon/vue'
 import { computed } from 'vue'
 import { useSession } from '@/composables/useSession'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { Logout01Icon, Settings02Icon, UnfoldMoreIcon, UserCircleIcon } from '@hugeicons/core-free-icons'
 import { useSidebar } from '@/components/ui/sidebar'
 import { findMenu } from '@/lib/session'
 
@@ -11,8 +10,8 @@ const { isMobile, setOpenMobile } = useSidebar()
 const { state: session, crossTabChanged, capturePage, signOut } = useSession()
 const initial = computed(() => Array.from(props.user.name.trim() || props.user.email)[0])
 const links = computed(() => [
-  { path: '/console/profile', label: '个人中心', icon: UserCircleIcon },
-  { path: '/console/settings', label: '系统设置', icon: Settings02Icon },
+  { path: '/console/profile', label: '个人中心', icon: RiAccountCircleLine },
+  { path: '/console/settings', label: '系统设置', icon: RiSettings3Line },
 ].filter((link) => findMenu(session.value.menus, link.path)))
 </script>
 
@@ -35,8 +34,7 @@ const links = computed(() => [
               <span class="truncate font-medium">{{ user.name }}</span>
               <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
             </span>
-            <HugeiconsIcon
-              :icon="UnfoldMoreIcon"
+            <RiExpandUpDownLine
               class="ml-auto size-4 group-data-[collapsible=icon]:hidden"
               aria-hidden="true"
             />
@@ -55,7 +53,7 @@ const links = computed(() => [
           <UiDropdownMenuSeparator />
           <UiDropdownMenuItem v-for="link in links" :key="link.path" as-child>
             <RouterLink :to="link.path" @click="setOpenMobile(false)">
-              <HugeiconsIcon :icon="link.icon" aria-hidden="true" />
+              <component :is="link.icon" aria-hidden="true" />
               {{ link.label }}
             </RouterLink>
           </UiDropdownMenuItem>
@@ -64,7 +62,7 @@ const links = computed(() => [
             :disabled="crossTabChanged !== null"
             @select="signOut(false, null, undefined, capturePage())"
           >
-            <HugeiconsIcon :icon="Logout01Icon" aria-hidden="true" />退出登录
+            <RiLogoutBoxRLine aria-hidden="true" />退出登录
           </UiDropdownMenuItem>
         </UiDropdownMenuContent>
       </UiDropdownMenu>

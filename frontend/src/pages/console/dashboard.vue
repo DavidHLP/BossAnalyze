@@ -1,13 +1,7 @@
 <script setup lang="ts">
+import { RiDatabase2Line, RiGlobalLine, RiRefreshLine, RiTerminalBoxLine, RiTimeLine } from '@remixicon/vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import {
-  RefreshIcon,
-  Clock01Icon,
-  Database02Icon,
-  Globe02Icon,
-  ComputerTerminal01Icon,
-} from '@hugeicons/core-free-icons'
+import { DialogTrigger } from '@/components/ui/dialog'
 import { getDashboardStats } from '@/api/log/accesslog'
 import { settingsFailure } from '@/lib/settings'
 import { dashboardSnapshot, formatPercentage, peakVisits, snapshotScope, snapshotTime, visitShare } from '@/lib/dashboard'
@@ -67,22 +61,26 @@ onMounted(load)
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 id="dashboard-title" class="text-2xl font-semibold tracking-tight">数据看板</h1>
         <p v-if="snapshot" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <HugeiconsIcon :icon="Clock01Icon" class="size-4" aria-hidden="true" />
+          <RiTimeLine class="size-4" aria-hidden="true" />
           快照时间
           <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="break-all font-mono tabular-nums text-foreground">
             {{ snapshotTime(snapshot.generatedAt) }}
           </time>
         </p>
-        <p class="hidden text-xs text-muted-foreground lg:block" :title="snapshotScope">
-          <span class="cursor-help border-b border-dotted border-muted-foreground/40">统计口径</span>
-          <span class="sr-only">：{{ snapshotScope }}</span>
-        </p>
+        <UiDialog>
+          <DialogTrigger as-child><UiButton type="button" variant="ghost" size="sm">统计口径</UiButton></DialogTrigger>
+          <UiDialogContent>
+            <UiDialogHeader>
+              <UiDialogTitle>统计口径</UiDialogTitle>
+              <UiDialogDescription>{{ snapshotScope }}</UiDialogDescription>
+            </UiDialogHeader>
+          </UiDialogContent>
+        </UiDialog>
       </div>
       <div class="flex flex-wrap gap-2">
         <UiButton as-child variant="outline" size="sm"><RouterLink to="/console/logs">扩展日志分析</RouterLink></UiButton>
         <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending" :aria-busy="pending" aria-label="刷新快照" title="刷新快照" @click="refresh">
-          <HugeiconsIcon
-            :icon="RefreshIcon"
+          <RiRefreshLine
             :class="{ 'motion-safe:animate-spin': pending }"
             aria-hidden="true"
           />
@@ -102,7 +100,7 @@ onMounted(load)
       </UiButton>
     </UiAlert>
     <UiAlert v-else-if="!pending && !snapshot" role="status">
-      <HugeiconsIcon :icon="Database02Icon" aria-hidden="true" />
+      <RiDatabase2Line aria-hidden="true" />
       <UiAlertTitle>暂无可用的分析快照</UiAlertTitle>
       <UiAlertDescription>日志服务尚未返回分析快照，请在快照生成后刷新。</UiAlertDescription>
     </UiAlert>
@@ -121,9 +119,7 @@ onMounted(load)
           <UiSkeleton v-if="pending" class="h-6 w-24 motion-reduce:animate-none" />
           <template v-else>
             <template v-if="metric.value != null">
-              <template v-if="metric.hour">
-                {{ metric.hour }} <span class="text-xs font-normal">时</span> ·
-              </template>{{ number.format(metric.value) }}
+              <span>{{ metric.hour ? `${metric.hour} 时 · ` : '' }}{{ number.format(metric.value) }}</span>
             </template>
             <template v-else>
               <span aria-hidden="true">—</span>
@@ -150,15 +146,15 @@ onMounted(load)
         <DistributionCard
           compact
           title="浏览器分布"
-          :icon="Globe02Icon"
-          note="Edge 计入 Chrome"
+          :icon="RiGlobalLine"
+          note="按快照的浏览器分类统计"
           :rows="snapshot.browsers"
         />
         <DistributionCard
           compact
           :show-detail="false"
           title="HTTP 请求方法分布"
-          :icon="ComputerTerminal01Icon"
+          :icon="RiTerminalBoxLine"
           note="按请求次数计算占比"
           :rows="snapshot.methods"
         />
@@ -167,7 +163,7 @@ onMounted(load)
           compact
           class="sm:col-span-2 xl:col-span-1"
           title="国家 / 地区分布"
-          :icon="Globe02Icon"
+          :icon="RiGlobalLine"
           note="按总访问量计算占比"
           :rows="snapshot.countries"
           :total-visits="snapshot.visits"
@@ -179,28 +175,28 @@ onMounted(load)
           <h2 class="text-sm font-semibold">热门访问路径 Top 10</h2>
         </UiCardHeader>
         <UiCardContent class="px-4">
-          <UiTable v-if="snapshot.pages.length" class="text-xs leading-[17px]">
+          <UiTable v-if="snapshot.pages.length" class="text-xs leading-normal">
             <UiTableCaption class="sr-only">当前分析快照中的热门访问路径</UiTableCaption>
             <UiTableHeader>
               <UiTableRow class="bg-muted/50">
-                <UiTableHead class="h-6 w-12 py-0">序号</UiTableHead>
-                <UiTableHead class="h-6 py-0">API 请求路径</UiTableHead>
-                <UiTableHead class="h-6 py-0 text-right">访问次数</UiTableHead>
-                <UiTableHead class="h-6 py-0 text-right">占快照总访问量</UiTableHead>
+                <UiTableHead class="h-6 w-12 py-0.5">序号</UiTableHead>
+                <UiTableHead class="h-6 py-0.5">API 请求路径</UiTableHead>
+                <UiTableHead class="h-6 py-0.5 text-right">访问次数</UiTableHead>
+                <UiTableHead class="h-6 py-0.5 text-right">占快照总访问量</UiTableHead>
               </UiTableRow>
             </UiTableHeader>
             <UiTableBody>
               <UiTableRow v-for="(row, index) in snapshot.pages" :key="row.label">
-                <UiTableCell class="py-0 font-mono tabular-nums text-muted-foreground">
+                <UiTableCell class="py-0.5 font-mono tabular-nums text-muted-foreground">
                   {{ String(index + 1).padStart(2, '0') }}
                 </UiTableCell>
-                <UiTableCell class="py-0 whitespace-normal break-all font-mono font-medium">
+                <UiTableCell class="py-0.5 whitespace-normal break-all font-mono font-medium">
                   {{ row.label }}
                 </UiTableCell>
-                <UiTableCell class="py-0 text-right font-mono tabular-nums">
+                <UiTableCell class="py-0.5 text-right font-mono tabular-nums">
                   {{ number.format(row.count) }}
                 </UiTableCell>
-                <UiTableCell class="py-0 text-right font-mono tabular-nums text-muted-foreground">
+                <UiTableCell class="py-0.5 text-right font-mono tabular-nums text-muted-foreground">
                   {{ formatPercentage(visitShare(row.count, snapshot.visits)) }}
                 </UiTableCell>
               </UiTableRow>

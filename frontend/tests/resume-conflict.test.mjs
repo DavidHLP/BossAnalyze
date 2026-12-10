@@ -325,6 +325,9 @@ test('version actions send the current workspace revision', async () => {
   page.operation.value = 'checkout'
   page.selection.value = server.commits[1]
   await page.submit()
+  assert.equal(server.calls.length, 0, 'checkout requires explicit confirmation')
+  page.confirmed.value = true
+  await page.submit()
   assert.deepEqual(server.calls.at(-1), { action: 'checkout', data: { commitId: 'head-b' }, revision: 4 })
   assert.equal(page.detailError.value, '')
   assert.equal(page.operation.value, null)
@@ -362,6 +365,9 @@ test('a stale version write reports the conflict instead of overwriting silently
   server.fail = { code: 409, data: { data: { workspaceRevision: 5, headCommit: 'head-c' } } }
   page.operation.value = 'reset'
   page.selection.value = server.commits[0]
+  await page.submit()
+  assert.equal(server.calls.length, 0, 'reset requires explicit confirmation')
+  page.confirmed.value = true
   await page.submit()
   assert.equal(server.calls.length, 1)
   assert.equal(server.calls[0].revision, 4)

@@ -2,8 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { Cancel01Icon } from '@hugeicons/core-free-icons'
+import { RiCloseLine } from '@remixicon/vue'
+import DiscardConfirmDialog from '@/components/DiscardConfirmDialog.vue'
 import { withSessionOwner } from '@/lib/session'
 import { addRole, editRole, getRoleList, updateRoleRouters } from '@/api/auth/auth'
 import { mutationError, mutationResultUnknown, sessionChangedMessage, unknownWriteMessage } from '@/lib/rbac-mutations'
@@ -12,6 +12,7 @@ import {
   filterPermissionTree,
   isDefaultRole,
   managedRoles,
+  partiallySelectedPermissions,
   permissionRows,
   roleDraft,
   roleErrors,
@@ -67,11 +68,7 @@ const readFailed = ref(false)
 const submitted = ref(false)
 const nameTouched = ref(false)
 const discardOpen = ref(false)
-const discardPrompt = ref<HTMLElement | null>(null)
 let discardTrigger: HTMLElement | null = null
-watch(discardOpen, (open) => {
-  if (open) discardPrompt.value?.focus()
-}, { flush: 'post' })
 function requestDiscard() {
   if (discardOpen.value) return
   if (clearOpen.value) cancelClear()
@@ -79,15 +76,9 @@ function requestDiscard() {
   discardOpen.value = true
 }
 const clearOpen = ref(false)
-const clearPrompt = ref<HTMLElement | null>(null)
 let clearTrigger: HTMLElement | null = null
-watch(clearOpen, (open) => {
-  if (open) clearPrompt.value?.focus()
-}, { flush: 'post' })
 function cancelClear() {
   clearOpen.value = false
-  clearTrigger?.focus()
-  clearTrigger = null
 }
 const destination = ref<string | null>(null)
 const title = computed(
@@ -107,6 +98,7 @@ const grantBlocked = computed(
     props.awaitingRead,
 )
 
+const partial = computed(() => partiallySelectedPermissions(props.tree, selected.value))
 const permissionQuery = ref('')
 const onlySelected = ref(false)
 const collapsed = ref<number[]>([])
@@ -190,8 +182,7 @@ function escape(event: Event) {
 function cancelDiscard(restoreFocus = true) {
   discardOpen.value = false
   destination.value = null
-  if (restoreFocus) discardTrigger?.focus()
-  discardTrigger = null
+  if (!restoreFocus) discardTrigger = null
 }
 async function discard() {
   const target = destination.value
@@ -377,40 +368,26 @@ async function confirmClear() {
         class="absolute right-4 top-4"
         :disabled="pending"
         @click="close"
-        ><HugeiconsIcon :icon="Cancel01Icon" aria-hidden="true"
+        ><RiCloseLine aria-hidden="true"
       /></UiButton>
-      <div
-        v-if="discardOpen"
-        ref="discardPrompt"
-        tabindex="-1"
-        role="group"
-        aria-label="放弃未保存的修改？"
-        class="mx-4 mt-3 shrink-0 space-y-2 rounded-md border border-border bg-muted p-3"
-        @keydown.esc.stop.prevent="cancelDiscard()"
-      >
-        <p class="text-sm font-medium">放弃未保存的修改？</p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <UiButton type="button" variant="ghost" class="text-destructive hover:text-destructive"
-            @click="discard">放弃修改</UiButton>
-          <UiButton type="button" variant="secondary" @click="cancelDiscard()">继续编辑</UiButton>
-        </div>
-      </div>
-      <div
-        v-if="clearOpen"
-        ref="clearPrompt"
-        tabindex="-1"
-        role="group"
-        aria-label="确认清空授权"
-        class="mx-4 mt-3 shrink-0 space-y-2 rounded-md border border-border bg-muted p-3"
-        @keydown.esc.stop.prevent="cancelClear"
-      >
-        <p class="text-sm font-medium">清空「{{ current?.roleName }}」的授权？</p>
-        <p class="text-sm">该角色将失去全部菜单与操作授权。</p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <UiButton type="button" variant="secondary" @click="cancelClear">取消</UiButton>
-          <UiButton type="button" variant="destructive" :aria-disabled="sessionChanged" @click="confirmClear">清空授权</UiButton>
-        </div>
-      </div>
+      <DiscardConfirmDialog
+        :open="discardOpen"
+        @cancel="cancelDiscard()"
+        @discard="discard"
+        @close-auto-focus="discardTrigger?.focus()"
+      />
+      <UiDialog :open="clearOpen" @update:open="!$event && cancelClear()">
+        <UiDialogContent :show-close-button="false" @interact-outside.prevent @close-auto-focus.prevent="clearTrigger?.focus()">
+          <UiDialogHeader>
+            <UiDialogTitle>清空「{{ current?.roleName }}」的授权？</UiDialogTitle>
+            <UiDialogDescription>该角色将失去全部菜单与操作授权。</UiDialogDescription>
+          </UiDialogHeader>
+          <UiDialogFooter>
+            <UiButton type="button" variant="outline" @click="cancelClear">取消</UiButton>
+            <UiButton type="button" variant="destructive" :aria-disabled="sessionChanged" @click="confirmClear">清空授权</UiButton>
+          </UiDialogFooter>
+        </UiDialogContent>
+      </UiDialog>
       <UiAlert v-if="sessionChanged && mode !== 'view'" variant="destructive" role="alert" class="mx-4 mt-3 w-auto shrink-0">
         <UiAlertDescription>{{ sessionChangedMessage }}</UiAlertDescription>
       </UiAlert>
@@ -527,12 +504,13 @@ async function confirmClear() {
             </div>
           </div>
           <div id="role-permission-tree">
-            <ul v-if="displayedTree.length" class="space-y-1 rounded-lg border border-border bg-card p-2">
+            <ul v-if="displayedTree.length" class="space-y-1">
               <PermissionBranch
                 v-for="node in displayedTree"
                 :key="node.id"
                 :node="node"
                 :selected="selected"
+                :partial="partial"
                 :collapsed="collapsed"
                 :disabled="pending || grantBlocked || locked || sessionChanged || discardOpen || clearOpen"
                 @toggle="toggle"
@@ -627,7 +605,7 @@ async function confirmClear() {
         ><UiButton
           v-if="mode !== 'view'"
           form="role-panel-form"
-          type="submit"
+          type="submit" :loading="pending"
           :aria-disabled="
             pending || sessionChanged || discardOpen || clearOpen || locked || (mode === 'grant' && grantBlocked) || (mode !== 'create' && !dirty)
           "

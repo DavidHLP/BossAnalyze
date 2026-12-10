@@ -459,10 +459,10 @@ test('stale restoration failures and successes use the newer session on protecte
 
 test('menu icons accept only installed names and retain path/default fallbacks', async () => {
   const { menuIcon } = await import('../src/lib/menu-icons.ts')
-  const { ShieldUserIcon, UserGroupIcon, File01Icon } = await import('@hugeicons/core-free-icons')
-  assert.equal(menuIcon('/console/users', 'ShieldUserIcon'), ShieldUserIcon)
-  assert.equal(menuIcon('/console/users', '<script>'), UserGroupIcon)
-  assert.equal(menuIcon('/console/unknown', '__proto__'), File01Icon)
+  const { RiShieldUserLine, RiGroupLine, RiFileListLine } = await import('@remixicon/vue')
+  assert.equal(menuIcon('/console/users', 'ShieldUserIcon'), RiShieldUserLine)
+  assert.equal(menuIcon('/console/users', '<script>'), RiGroupLine)
+  assert.equal(menuIcon('/console/unknown', '__proto__'), RiFileListLine)
 })
 
 test('failed server logout is explicitly unconfirmed and forced expiry skips revocation', async () => {
@@ -535,6 +535,43 @@ test('an unauthorized event after the interceptor removed the token still signs 
   stop()
 })
 
+test('registration clears the previous address code and validates password confirmation on blur', async () => {
+  const vue = await import('vue')
+  const scope = vue.effectScope()
+  try {
+    const form = await scriptRuntime('pages/register.vue', {
+      ...vue,
+      useRoute: () => ({ query: {} }),
+      useRouter: () => ({}),
+      useTemplateRef: () => vue.ref(null),
+      onUnmounted: () => {},
+      watch: (...args) => scope.run(() => vue.watch(...args)),
+    }, ['form', 'errors', 'validEmail', 'validate', 'validatePassword', 'codeCleared', 'clearCodeFeedback'])
+    form.form.email = 'old@example.test'
+    await vue.nextTick()
+    form.form.code = '123456'
+    form.form.email = 'new@example.test'
+    await vue.nextTick()
+    assert.equal(form.form.code, '')
+    assert.equal(form.codeCleared.value, true)
+    assert.equal(form.validEmail(), true)
+    form.clearCodeFeedback()
+    assert.equal(form.codeCleared.value, false)
+
+    form.validate('confirmation')
+    assert.equal(form.errors.confirmation, '请再次输入登录密码。')
+    form.form.password = 'synthetic-password'
+    form.form.confirmation = 'another-password'
+    form.validatePassword()
+    assert.equal(form.errors.confirmation, '两次输入的密码不一致。')
+    form.form.confirmation = form.form.password
+    form.validate('confirmation')
+    assert.equal(form.errors.confirmation, '')
+  } finally {
+    scope.stop()
+  }
+})
+
 test('pending login and recovery respect navigation away from the login form', async () => {
   for (const action of ['submit', 'retrySession']) {
     for (const departure of ['register', 'pending register', 'unmount', 'stay']) {
@@ -588,6 +625,9 @@ test('retry navigates to the original destination and repeats the route guard', 
   router.beforeEach(() => { guardCalls++; return true })
   const { retry } = await scriptRuntime('pages/SystemError.vue', {
     ...vue,
+    RiErrorWarningLine: {},
+    RiFileSearchLine: {},
+    RiLockLine: {},
     useRoute: () => ({ params: { code: '503' }, query: { redirect } }),
     useRouter: () => router,
     document: { title: '' },

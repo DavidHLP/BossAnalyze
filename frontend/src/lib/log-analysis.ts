@@ -127,8 +127,11 @@ export function weekdayAverages(hours: { label: string; count: number }[]) {
   return { workdays: average(workdays), weekends: average(weekends) }
 }
 
-export function heatLevel(count: number | undefined) {
+export function heatLevel(count: number | undefined, mode: 'hours' | 'minutes' = 'hours') {
   if (count === undefined) return 0
   if (count === 0) return 1
+  if (mode === 'minutes') {
+    return count >= 60 ? 6 : count >= 30 ? 5 : count >= 15 ? 4 : count >= 5 ? 3 : 2
+  }
   return count >= 1500 ? 6 : count >= 800 ? 5 : count >= 400 ? 4 : count >= 100 ? 3 : 2
 }

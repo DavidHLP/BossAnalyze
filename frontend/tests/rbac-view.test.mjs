@@ -8,28 +8,63 @@ import { compileScript, parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import { matchedRouteKey, routeLocationKey, routerKey } from 'vue-router'
 
+test('a loading button blocks activation without disabling its slotted action', async (t) => {
+  const vite = await viewServer(t)
+  const { default: Button } = await vite.ssrLoadModule('/src/components/ui/button/Button.vue.view-test.ts')
+  const clicked = t.mock.fn()
+  const props = reactive({ asChild: true, loading: true, 'aria-disabled': false })
+  const View = defineComponent({
+    setup: () => () => h(Button, props, () => h('a', { href: '/next', onClick: clicked }, '下一步')),
+  })
+  const { app, find } = renderView(View, {})
+  t.after(() => app.unmount())
+  const link = find((element) => element.tag === 'a')
+  const activation = new EventTarget()
+  activation.addEventListener('click', link.props.onClickCapture, { capture: true })
+  activation.addEventListener('click', link.props.onClick)
+
+  assert.equal(link.props['aria-busy'], true)
+  assert.equal(link.props['aria-disabled'], true)
+  assert.equal(link.props.disabled, undefined)
+  assert.equal(find((element) => element.tag === 'svg'), undefined)
+  assert.equal(activation.dispatchEvent(new Event('click', { cancelable: true })), false)
+  assert.equal(clicked.mock.callCount(), 0)
+
+  props.loading = false
+  await nextTick()
+  assert.equal(link.props['aria-disabled'], false)
+  assert.equal(activation.dispatchEvent(new Event('click', { cancelable: true })), true)
+  assert.equal(clicked.mock.callCount(), 1)
+})
+
 test('role authorization renders the checked state of a nested action', async (t) => {
   const vite = await viewServer(t)
   const { default: PermissionBranch } = await vite.ssrLoadModule('/src/components/roles/PermissionBranch.vue')
   const { installComponents, ui } = await vite.ssrLoadModule('/src/ui-components.ts')
-  const { permissionTree } = await vite.ssrLoadModule('/src/lib/roles.ts')
+  const { filterPermissionTree, partiallySelectedPermissions, permissionTree } = await vite.ssrLoadModule('/src/lib/roles.ts')
   const [node] = permissionTree([{
     id: 21,
     permission: 'reports.view',
     meta: { metaTitle: '报表', type: 'C' },
-    children: [{
-      id: 22,
-      permission: 'reports.export',
-      meta: { metaTitle: '导出报表', type: 'F' },
-    }],
+    children: [
+      { id: 22, permission: 'reports.export', meta: { metaTitle: '导出报表', type: 'F' } },
+      { id: 23, permission: 'reports.share', meta: { metaTitle: '共享报表', type: 'F' } },
+    ],
   }])
-  const app = createSSRApp(PermissionBranch, { node, selected: [21, 22], collapsed: [] })
-  installComponents(app, ui)
-  const html = await renderToString(app)
-
-  const action = html.match(/<[^>]*\baria-label="授权导出报表"[^>]*>/)?.[0] ?? ''
-  assert.match(action, /\brole="checkbox"/)
-  assert.match(action, /\baria-checked="true"/)
+  async function render(selected, query = '') {
+    const [visible] = filterPermissionTree([node], query, null)
+    const partial = partiallySelectedPermissions([node], selected)
+    const app = createSSRApp(PermissionBranch, { node: visible, selected, partial, collapsed: [] })
+    installComponents(app, ui)
+    return renderToString(app)
+  }
+  const checkbox = (html, label) => html.match(new RegExp(`<[^>]*aria-label="授权${label}"[^>]*>`))?.[0] ?? ''
+  const filtered = await render([21, 22], '导出')
+  assert.match(checkbox(filtered, '导出报表'), /\brole="checkbox"/)
+  assert.match(checkbox(filtered, '导出报表'), /aria-checked="true"/)
+  assert.match(checkbox(filtered, '报表'), /aria-checked="mixed"/)
+  assert.equal(checkbox(filtered, '共享报表'), '')
+  assert.match(checkbox(await render([21, 22, 23]), '报表'), /aria-checked="true"/)
 })
 
 function renderView(component, props, location = {}) {
@@ -120,7 +155,7 @@ async function viewServer(t) {
       enforce: 'pre',
       resolveId(id, importer) {
         if (importer?.includes('.view-test.ts')) {
-          const component = id.match(/\/components\/(menus\/MenuPanel|roles\/RolePanel|users\/(?:UserEditor|DeleteUserDialog|RolePicker)|resumes\/Resume\w+)\.vue$/)
+          const component = id.match(/\/components\/(DiscardConfirmDialog|menus\/MenuPanel|roles\/RolePanel|users\/(?:UserEditor|DeleteUserDialog|RolePicker)|resumes\/Resume\w+)\.vue$/)
           if (component) id = `/src/components/${component[1]}.vue.view-test.ts`
           else if (id === './RolePicker.vue') id = '/src/components/users/RolePicker.vue.view-test.ts'
           else if (id === './PermissionBranch.vue') id = '/src/components/roles/PermissionBranch.vue.view-test.ts'
@@ -320,6 +355,8 @@ test('confirmed menu changes and manual readback refresh navigation without losi
   assert.equal(findMenu(session.state.value.menus, oldPath)?.title, '测试独立菜单')
   assert.equal(await canNavigate(oldPath), true)
 
+  assert.equal(byLabel('编辑测试独立菜单').tag, 'button')
+  assert.equal(byLabel('测试独立菜单的更多操作').tag, 'button')
   click(byLabel('编辑测试独立菜单'))
   await nextTick()
   byId('menu-title').props['onUpdate:modelValue']('新菜单名称')
@@ -331,7 +368,7 @@ test('confirmed menu changes and manual readback refresh navigation without losi
   assert.equal((await canNavigate(oldPath)).params.code, '403')
   assert.equal(sessionReads, 2)
 
-  await click(byLabel('删除新菜单名称'))
+  await byLabel('删除新菜单名称').props.onSelect()
   await flushView()
   await click(button('删除菜单'))
   await flushView()
@@ -348,7 +385,7 @@ test('confirmed menu changes and manual readback refresh navigation without losi
   deleteConfirmed = true
   refreshFails = true
   deleteAccepted = false
-  await click(byLabel('删除新菜单名称'))
+  await byLabel('删除新菜单名称').props.onSelect()
   await flushView()
   await click(button('删除菜单'))
   await flushView()
@@ -680,6 +717,23 @@ test('uncertain user writes stay locked across reopening, while code 1006 permit
     await nextTick()
     await submit(editor)
     assert.deepEqual(writes, ['/api/user/addUser'])
+    const restoreFocus = t.mock.fn()
+    document.activeElement = { focus: restoreFocus }
+    click(button('取消'))
+    await nextTick()
+    const discardDialog = find((element) => element.props.onCloseAutoFocus && !element.props.onEscapeKeyDown &&
+      elementText(element).includes('放弃未保存的修改？'))
+    const outside = new Event('interactOutside', { cancelable: true })
+    discardDialog.props.onInteractOutside(outside)
+    assert.equal(outside.defaultPrevented, true)
+    click(button('继续编辑'))
+    await nextTick()
+    const closeFocus = new Event('closeAutoFocus', { cancelable: true })
+    discardDialog.props.onCloseAutoFocus(closeFocus)
+    assert.equal(closeFocus.defaultPrevented, true)
+    assert.equal(restoreFocus.mock.callCount(), 1)
+    assert.ok(byId(editor))
+
     click(button('取消'))
     await nextTick()
     click(button('放弃修改'))

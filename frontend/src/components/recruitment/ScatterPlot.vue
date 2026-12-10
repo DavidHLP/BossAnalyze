@@ -6,14 +6,18 @@ import { degreeLabel, scatterData } from '@/lib/recruitment'
 import type { JobSample } from '@/lib/recruitment'
 
 const props = defineProps<{ jobs: JobSample[]; x: string; y: string }>()
+const emit = defineEmits<{ select: [point: { x: number; y: number }] }>()
 const plot = computed(() => scatterData(props.jobs, props.x, props.y))
 const plotFrame = useTemplateRef<HTMLElement>('plotFrame')
 const { width } = useElementSize(plotFrame)
 const plotWidth = computed(() => Math.max(220, width.value || 640))
 const left = computed(() => props.y === 'salary_value' ? 64 : 80)
 const right = computed(() => plotWidth.value - 24)
-const chartX = (cx: number) => left.value + ((cx - 60) / 540) * (right.value - left.value)
-const chartY = (cy: number) => 18 + ((cy - 30) / 190) * 118
+const top = 30
+const bottom = 136
+const bubbleInset = 10
+const chartX = (cx: number) => left.value + bubbleInset + ((cx - 60) / 540) * (right.value - left.value - 2 * bubbleInset)
+const chartY = (cy: number) => top + bubbleInset + ((cy - 30) / 190) * (bottom - top - 2 * bubbleInset)
 const bubbleRadius = (count: number) => Math.min(8, 3 + Math.log2(count))
 const legend = [1, 10, 32]
 const page = ref(1)
@@ -77,6 +81,12 @@ function focusPoint(index: number) {
   currentPoint.value = index
 }
 
+function activatePoint(index: number) {
+  focusPoint(index)
+  const point = plot.value.points[index]
+  if (point) emit('select', point)
+}
+
 function pointKey(event: KeyboardEvent, index: number) {
   const last = plot.value.points.length - 1
   const targets: Record<string, number> = {
@@ -92,14 +102,15 @@ function pointKey(event: KeyboardEvent, index: number) {
   if (!Object.hasOwn(targets, event.key)) return
   event.preventDefault()
   const next = Math.max(0, Math.min(last, targets[event.key]!))
-  focusPoint(next)
+  if (event.key === 'Enter' || event.key === ' ') activatePoint(next)
+  else focusPoint(next)
   plotFrame.value?.querySelector<SVGCircleElement>(`[data-point="${next}"]`)?.focus()
 }
 </script>
 
 <template>
   <div v-if="plot.valid" class="space-y-1 px-3 pt-1 pb-1.5">
-    <div class="flex min-w-0 items-center gap-2 text-[11px]">
+    <div class="flex min-w-0 items-center gap-2 text-xs">
       <p v-if="active" class="min-w-0 flex-1 truncate rounded-md border bg-card px-2 py-0.5" aria-live="polite">
         <span class="font-mono tabular-nums">{{ pointDescription(active) }}</span>
       </p>
@@ -119,11 +130,11 @@ function pointKey(event: KeyboardEvent, index: number) {
         :aria-label="`${plot.xLabel}与${plot.yLabel}散点图。用方向键查看绘制点，全部坐标见下方分组明细。`"
       >
         <g aria-hidden="true" class="font-mono tabular-nums" font-size="12">
-          <line :x1="left" y1="136" :x2="right" y2="136" class="stroke-border" />
-          <line :x1="left" y1="18" :x2="left" y2="136" class="stroke-border" />
+          <line :x1="left" :y1="bottom" :x2="right" :y2="bottom" class="stroke-border" />
+          <line :x1="left" :y1="top" :x2="left" :y2="bottom" class="stroke-border" />
           <g v-for="tick in plot.xTicks" :key="tick.value">
             <line
-              :x1="chartX(tick.x)" y1="18" :x2="chartX(tick.x)" y2="136"
+              :x1="chartX(tick.x)" :y1="top" :x2="chartX(tick.x)" :y2="bottom"
               class="stroke-border/60" stroke-dasharray="3 4"
             />
             <text :x="chartX(tick.x)" y="154" text-anchor="middle" fill="currentColor">
@@ -161,7 +172,7 @@ function pointKey(event: KeyboardEvent, index: number) {
           class="fill-chart-1 stroke-card outline-none hover:fill-chart-2 aria-[current=true]:fill-chart-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           @mouseenter="currentPoint = index"
           @focus="focusPoint(index)"
-          @click="focusPoint(index)"
+          @click="activatePoint(index)"
           @keydown="pointKey($event, index)"
         >
           <title>{{ pointDescription(point) }}</title>
@@ -177,7 +188,7 @@ function pointKey(event: KeyboardEvent, index: number) {
         />
       </svg>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       <p class="truncate" title="最多等间隔绘制 1,000 组坐标。相同坐标合并，圆点大小和数值表示样本量。">相同坐标合并 · 圆点大小表示样本量</p>
       <ul aria-label="气泡样本量" class="flex items-center gap-3 font-mono tabular-nums">
         <li v-for="count in legend" :key="count" class="flex items-center gap-1">
@@ -189,16 +200,16 @@ function pointKey(event: KeyboardEvent, index: number) {
       </ul>
     </div>
     <details class="group border-t pt-1">
-      <summary class="flex cursor-pointer items-center gap-1.5 rounded-sm text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+      <summary class="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-sm text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring">
         <RiArrowDownSLine class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
         <span>全量坐标分组明细</span>
         <span class="font-normal text-muted-foreground group-open:hidden">全部 {{ number.format(plot.groups) }} 组</span>
       </summary>
       <div
-        :key="page" role="region" aria-label="当前页坐标分组" tabindex="0"
+        :key="page" role="region" aria-label="当前页坐标分组"
         class="mt-2 min-w-0 overflow-hidden rounded-md border"
       >
-        <UiTable class="text-[13px]">
+        <UiTable class="text-sm">
           <UiTableCaption class="sr-only">全部坐标分组及样本数，每页 {{ pageSize }} 组</UiTableCaption>
           <UiTableHeader class="bg-muted">
             <UiTableRow>

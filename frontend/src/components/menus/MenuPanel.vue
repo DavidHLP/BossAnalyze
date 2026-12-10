@@ -2,8 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { Cancel01Icon } from '@hugeicons/core-free-icons'
+import { RiArrowDownSLine, RiCloseLine } from '@remixicon/vue'
+import DiscardConfirmDialog from '@/components/DiscardConfirmDialog.vue'
 import { withSessionOwner } from '@/lib/session'
 import { addRouter, editRouter, getUserRoutes } from '@/api/router/router'
 import { getRoleList } from '@/api/auth/auth'
@@ -50,11 +50,8 @@ const submitted = ref(false)
 const usedPermission = ref('')
 const touched = reactive<Record<string, boolean>>({})
 const discardOpen = ref(false)
-const discardPrompt = ref<HTMLElement | null>(null)
+const metadataOpen = ref(false)
 let discardTrigger: HTMLElement | null = null
-watch(discardOpen, (open) => {
-  if (open) discardPrompt.value?.focus()
-}, { flush: 'post' })
 function requestDiscard() {
   if (discardOpen.value) return
   discardTrigger = typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null
@@ -103,6 +100,7 @@ watch(
       cancelDiscard(false)
       return
     }
+    metadataOpen.value = false
     Object.assign(draft, menuDraft(props.mode === 'create' ? null : props.node))
     initial.value = JSON.stringify(draft)
     requestFailure.value = ''
@@ -120,8 +118,7 @@ function close() {
 function cancelDiscard(restoreFocus = true) {
   discardOpen.value = false
   destination.value = null
-  if (restoreFocus) discardTrigger?.focus()
-  discardTrigger = null
+  if (!restoreFocus) discardTrigger = null
 }
 async function discard() {
   const target = destination.value
@@ -176,13 +173,12 @@ async function save() {
   submitted.value = true
   const first = Object.keys(errors.value)[0]
   if (first) {
+    if (metadataFields.some(field => field.key === first)) metadataOpen.value = true
     await nextTick()
     const radio = first === 'type' || first === 'status'
     const field = document.querySelector<HTMLElement>(
       `#menu-${first}${radio ? ' button:not(:disabled)' : ''}`,
     )
-    const details = field?.closest('details')
-    if (details) details.open = true
     field?.focus()
     return
   }
@@ -275,24 +271,14 @@ async function save() {
         aria-label="关闭菜单面板"
         :disabled="pending"
         @click="close"
-        ><HugeiconsIcon :icon="Cancel01Icon" aria-hidden="true"
+        ><RiCloseLine aria-hidden="true"
       /></UiButton>
-      <div
-        v-if="discardOpen"
-        ref="discardPrompt"
-        tabindex="-1"
-        role="group"
-        aria-label="放弃未保存的修改？"
-        class="mx-4 mt-3 shrink-0 space-y-2 rounded-md border border-border bg-muted p-3"
-        @keydown.esc.stop.prevent="cancelDiscard()"
-      >
-        <p class="text-sm font-medium">放弃未保存的修改？</p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <UiButton type="button" variant="ghost" class="text-destructive hover:text-destructive"
-            @click="discard">放弃修改</UiButton>
-          <UiButton type="button" variant="secondary" @click="cancelDiscard()">继续编辑</UiButton>
-        </div>
-      </div>
+      <DiscardConfirmDialog
+        :open="discardOpen"
+        @cancel="cancelDiscard()"
+        @discard="discard"
+        @close-auto-focus="discardTrigger?.focus()"
+      />
       <UiAlert v-if="sessionChanged && mode !== 'view'" variant="destructive" role="alert" class="mx-4 mt-3 w-auto shrink-0">
         <UiAlertDescription>{{ sessionChangedMessage }}</UiAlertDescription>
       </UiAlert>
@@ -354,23 +340,30 @@ async function save() {
             </div>
           </dl>
         </section>
-        <details class="rounded-lg bg-muted/50 p-4">
-          <summary class="cursor-pointer text-sm font-medium">仅保存元数据（当前不生效）</summary>
-          <dl class="mt-3 grid grid-cols-2 gap-4 text-sm">
-            <div v-for="field in metadataFields" :key="field.key" class="min-w-0">
-              <dt class="text-xs text-muted-foreground">{{ field.label }}</dt>
-              <dd class="mt-1 break-all">{{ draft[field.key] || '—' }}</dd>
-            </div>
-            <div v-for="field in metadataFlags" :key="field.key">
-              <dt class="text-xs text-muted-foreground">{{ field.label }}</dt>
-              <dd class="mt-1">{{ draft[field.key] ? '是' : '否' }}</dd>
-            </div>
-            <div class="col-span-2">
-              <dt class="text-xs text-muted-foreground">角色元数据</dt>
-              <dd class="mt-1 break-all">{{ node.meta.metaRoles || '—' }}</dd>
-            </div>
-          </dl>
-        </details>
+        <UiCollapsible class="border-t pt-2">
+          <UiCollapsibleTrigger as-child>
+            <UiButton type="button" variant="ghost" size="sm" class="group px-0">
+              <RiArrowDownSLine class="group-data-open:rotate-180" aria-hidden="true" />
+              仅保存元数据（当前不生效）
+            </UiButton>
+          </UiCollapsibleTrigger>
+          <UiCollapsibleContent>
+            <dl class="mt-3 grid grid-cols-2 gap-4 text-sm">
+              <div v-for="field in metadataFields" :key="field.key" class="min-w-0">
+                <dt class="text-xs text-muted-foreground">{{ field.label }}</dt>
+                <dd class="mt-1 break-all">{{ draft[field.key] || '—' }}</dd>
+              </div>
+              <div v-for="field in metadataFlags" :key="field.key">
+                <dt class="text-xs text-muted-foreground">{{ field.label }}</dt>
+                <dd class="mt-1">{{ draft[field.key] ? '是' : '否' }}</dd>
+              </div>
+              <div class="col-span-2">
+                <dt class="text-xs text-muted-foreground">角色元数据</dt>
+                <dd class="mt-1 break-all">{{ node.meta.metaRoles || '—' }}</dd>
+              </div>
+            </dl>
+          </UiCollapsibleContent>
+        </UiCollapsible>
       </div>
       <form
         v-else
@@ -494,16 +487,23 @@ async function save() {
         </section>
         <component
           v-for="group in [
-            { title: '路由配置', fields: routeFields, element: 'section' },
-            { title: '仅保存元数据（当前不生效）', fields: metadataFields, element: 'details' },
+            { title: '路由配置', fields: routeFields, metadataOnly: false },
+            { title: '仅保存元数据（当前不生效）', fields: metadataFields, metadataOnly: true },
           ]"
-          :is="group.element"
+          :is="group.metadataOnly ? 'UiCollapsible' : 'section'"
           :key="group.title"
-          :class="group.element === 'details' ? 'rounded-lg bg-muted/50 p-4' : 'border-t border-border pt-5'"
+          :open="group.metadataOnly ? metadataOpen : undefined"
+          class="border-t border-border pt-5"
+          @update:open="metadataOpen = $event"
         >
-          <summary v-if="group.element === 'details'" class="cursor-pointer text-sm font-medium">{{ group.title }}</summary>
+          <UiCollapsibleTrigger v-if="group.metadataOnly" as-child>
+            <UiButton type="button" variant="ghost" size="sm" class="group px-0">
+              <RiArrowDownSLine class="group-data-open:rotate-180" aria-hidden="true" />
+              {{ group.title }}
+            </UiButton>
+          </UiCollapsibleTrigger>
           <h3 v-else class="text-sm font-medium">{{ group.title }}</h3>
-          <div class="mt-4 space-y-4">
+          <component :is="group.metadataOnly ? 'UiCollapsibleContent' : 'div'" class="mt-4 space-y-4">
             <UiField v-for="field in group.fields" :key="field.key">
               <UiFieldLabel :for="`menu-${field.key}`">{{ field.label }}<span v-if="field.required" aria-hidden="true"> *</span></UiFieldLabel>
               <UiInput
@@ -520,7 +520,7 @@ async function save() {
                 {{ errors[field.key] }}
               </UiFieldError>
             </UiField>
-            <template v-if="group.fields === routeFields">
+            <template v-if="!group.metadataOnly">
               <fieldset class="space-y-3 rounded-lg border border-border p-4">
                 <legend class="px-1 text-sm font-medium">生效可见性开关</legend>
                 <label v-for="field in visibilityFlags" :key="field.key" class="flex items-start gap-3 text-sm">
@@ -535,7 +535,7 @@ async function save() {
                 <UiCheckbox v-model="draft[field.key]" :disabled="pending || awaitingRead" />{{ field.label }}
               </label>
             </template>
-          </div>
+          </component>
         </component>
         <div class="border-t border-border pt-5">
           <UiField
@@ -562,7 +562,7 @@ async function save() {
         }}</UiButton>
         <UiButton
           v-if="mode !== 'view'"
-          type="submit"
+          type="submit" :loading="pending"
           form="menu-panel-form"
           :aria-disabled="pending || sessionChanged || discardOpen || awaitingRead || (mode === 'edit' && !dirty)"
           >{{ pending ? '正在保存…' : mode === 'create' ? '创建菜单' : '保存更改' }}</UiButton

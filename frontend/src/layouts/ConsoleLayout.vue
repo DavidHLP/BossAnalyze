@@ -40,6 +40,11 @@ const breadcrumbs = computed(() => {
 })
 
 const main = ref<HTMLElement | null>(null)
+const skippedNavigation = ref(false)
+function skipNavigation() {
+  skippedNavigation.value = true
+  main.value?.focus()
+}
 let sidebarPath = ''
 function restoreNavigationFocus(event: Event) {
   if (route.path === sidebarPath) return
@@ -60,7 +65,7 @@ watch(() => route.path, async () => {
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:p-3"
-      @click.prevent="main?.focus()"
+      @click.prevent="skipNavigation"
     >跳过导航</a>
     <AppSidebar @open-auto-focus="sidebarPath = route.path" @close-auto-focus="restoreNavigationFocus" />
     <UiSidebarInset class="min-w-0 max-md:pt-(--console-header-height)">
@@ -91,7 +96,9 @@ watch(() => route.path, async () => {
         ref="main"
         tabindex="-1"
         aria-label="主内容"
-        class="flex flex-1 flex-col gap-6 p-4 md:p-8 focus-visible:outline-none"
+        class="flex flex-1 flex-col gap-6 p-4 outline-none md:p-8"
+        :class="{ 'focus:outline-2 focus:-outline-offset-2 focus:outline-ring': skippedNavigation }"
+        @blur="skippedNavigation = false"
       >
         <div
           v-if="crossTabChanged"

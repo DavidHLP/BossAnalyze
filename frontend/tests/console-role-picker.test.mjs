@@ -31,4 +31,15 @@ test('historical roles are disabled for assignment and remain available as a lis
   assert.match(selectedRadio(assignment), disabled)
   assert.match(selectedRadio(filter), /\brole="radio"/)
   assert.doesNotMatch(selectedRadio(filter), disabled)
+
+  const combobox = await render({
+    allowAll: true,
+    roles: [...roles, ...Array.from({ length: 4 }, (_, index) => ({
+      id: 10 + index, roleName: `合成角色 ${index}`, status: 1,
+    }))],
+  })
+  assert.match(combobox, /<input[^>]*role="combobox"/)
+  const trigger = combobox.match(/<button[^>]*aria-label="展开或收起角色选项"[^>]*>/)?.[0] ?? ''
+  assert.match(trigger, /aria-haspopup="listbox"/)
+  assert.match(trigger, /aria-expanded="false"/)
 })

@@ -19,7 +19,7 @@ import {
   resumeWriteConflict, shortCommit, type ResumeConflictState, type ResumeDraft,
 } from '@/lib/resumes'
 import { analyzeResumeQuality } from '@/lib/resume-quality'
-import { DialogClose, DialogTrigger } from '@/components/ui/dialog'
+import { DialogClose } from '@/components/ui/dialog'
 import ResumeAssets from '@/components/resumes/ResumeAssets.vue'
 import ResumeExport from '@/components/resumes/ResumeExport.vue'
 import ResumeForm from '@/components/resumes/ResumeForm.vue'
@@ -42,6 +42,11 @@ const writeLocked = ref(false)
 const submissionLocked = computed(() => writeLocked.value || crossTabChanged.value !== null)
 const checkOffered = ref(false)
 const checkOpen = ref(false)
+let checkTrigger: HTMLElement | null = null
+function openVersionCheck(event: MouseEvent) {
+  checkTrigger = event.currentTarget as HTMLElement
+  checkOpen.value = true
+}
 const checkPending = ref(false)
 const checkError = ref('')
 const checkedVersion = shallowRef<{ branch?: string; head: ResumeCommit | null } | null>(null)
@@ -576,6 +581,8 @@ async function resolveConflictWithServer(stashFirst: boolean) {
     }
     conflictOpen.value = false
     conflictState.value = null
+  } catch {
+    if (session.owns(owner) && key === id.value) conflictError.value = '无法读取服务器版本，请重试。'
   } finally {
     conflictPending.value = null
   }
@@ -812,7 +819,7 @@ onUnmounted(() => {
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <UiButton as-child variant="ghost" size="sm" class="h-7 self-center px-1.5 text-xs"><RouterLink to="/resumes"><RiArrowLeftLine data-icon="inline-start" />我的简历</RouterLink></UiButton>
         <h1 id="resume-edit-title" ref="mainHeading" tabindex="-1" class="min-w-0 break-words text-2xl font-semibold tracking-tight">{{ record?.title ?? '编辑简历' }}</h1>
-        <div v-if="record" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+        <div v-if="record" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span role="status">{{ workspaceStatus }}</span>
           <span v-if="draftUnavailable" role="status">本地草稿不可用</span>
           <span v-else-if="draftSavedAt" role="status">已自动暂存 {{ draftSavedAt }}</span>
@@ -855,23 +862,23 @@ onUnmounted(() => {
       </UiDialogContent>
     </UiDialog>
 
+    <UiAlert v-if="loadError || writeError || headUnavailable" variant="destructive" role="alert">
+      <UiAlertDescription class="flex flex-wrap items-center gap-2">
+        {{ writeError || loadError || '暂时无法核对当前版本。重新读取会保留编辑中的正文和说明。' }}
+        <UiButton v-if="checkOffered" variant="outline" size="sm" aria-haspopup="dialog" @click="openVersionCheck">核对最新版本</UiButton>
+        <UiButton v-if="loadError || writeLocked || headUnavailable" variant="outline" size="sm" :disabled="pending || pendingAction !== null" @click="load(!record)">重新读取</UiButton>
+      </UiAlertDescription>
+    </UiAlert>
     <UiDialog v-model:open="checkOpen">
-      <UiAlert v-if="loadError || writeError || headUnavailable" variant="destructive" role="alert">
-        <UiAlertDescription class="flex flex-wrap items-center gap-2">
-          {{ writeError || loadError || '暂时无法核对当前版本。重新读取会保留编辑中的正文和说明。' }}
-          <DialogTrigger v-if="checkOffered" as-child>
-            <UiButton variant="outline" size="sm">核对最新版本</UiButton>
-          </DialogTrigger>
-          <UiButton v-if="loadError || writeLocked || headUnavailable" variant="outline" size="sm" :disabled="pending || pendingAction !== null" @click="load(!record)">重新读取</UiButton>
-        </UiAlertDescription>
-      </UiAlert>
-      <UiDialogContent class="sm:max-w-xl">
+      <UiDialogContent class="sm:max-w-xl" @close-auto-focus="restoreActionFocus($event, checkTrigger, mainHeading)">
         <UiDialogHeader>
           <UiDialogTitle>核对最新版本</UiDialogTitle>
           <UiDialogDescription>查看当前版本的已保存内容。编辑区的正文和说明会保留。</UiDialogDescription>
         </UiDialogHeader>
         <p v-if="checkPending" role="status">正在读取最新版本…</p>
-        <p v-else-if="checkError" role="alert">{{ checkError }}</p>
+        <UiAlert v-else-if="checkError" variant="destructive" role="alert">
+          <UiAlertDescription>{{ checkError }}</UiAlertDescription>
+        </UiAlert>
         <template v-else-if="checkedVersion">
           <template v-if="checkedVersion.head">
             <div class="flex flex-col gap-1 break-words">
@@ -891,8 +898,8 @@ onUnmounted(() => {
         </UiDialogFooter>
       </UiDialogContent>
     </UiDialog>
-    <UiDialog v-model:open="conflictOpen">
-      <UiDialogContent>
+    <UiDialog :open="conflictOpen" @update:open="!conflictPending && (conflictOpen = $event)">
+      <UiDialogContent :show-close-button="false" @interact-outside.prevent @escape-key-down="conflictPending && $event.preventDefault()">
         <UiDialogHeader>
           <UiDialogTitle>保存冲突</UiDialogTitle>
           <UiDialogDescription>
@@ -903,19 +910,19 @@ onUnmounted(() => {
           服务器最新版本 <span class="font-mono">{{ shortCommit(conflictState.headCommit) }}</span>
         </p>
         <p v-if="conflictError" role="alert">{{ conflictError }}</p>
-        <UiDialogFooter class="flex flex-wrap justify-end gap-2">
+        <UiDialogFooter class="grid grid-cols-1 sm:grid-cols-2">
           <UiButton variant="outline" :disabled="Boolean(conflictPending)" @click="conflictOpen = false">继续编辑</UiButton>
           <UiButton variant="outline" :disabled="Boolean(conflictPending)" @click="saveConflictCopy">
-            {{ conflictPending === 'copy' ? '正在另存…' : '保留我的修改并另存为副本' }}
+            {{ conflictPending === 'copy' ? '正在另存…' : '另存为副本' }}
           </UiButton>
           <UiButton
             v-if="dirty && !submissionLocked && conflictState?.workspaceRevision != null"
             variant="outline"
             :disabled="Boolean(conflictPending)"
             @click="resolveConflictWithServer(true)"
-          >暂存我的修改并使用服务器版本</UiButton>
-          <UiButton :disabled="Boolean(conflictPending)" @click="resolveConflictWithServer(false)">
-            {{ conflictPending === 'server' ? '正在读取…' : '查看并使用服务器版本' }}
+          >暂存并使用服务器版本</UiButton>
+          <UiButton variant="destructive" :disabled="Boolean(conflictPending)" @click="resolveConflictWithServer(false)">
+            {{ conflictPending === 'server' ? '正在读取…' : '放弃修改并恢复' }}
           </UiButton>
         </UiDialogFooter>
       </UiDialogContent>
@@ -936,12 +943,12 @@ onUnmounted(() => {
         </UiDialogFooter>
       </UiDialogContent>
     </UiDialog>
-    <UiDialog v-model:open="restoreOpen">
-      <UiDialogContent>
+    <UiDialog :open="restoreOpen" @update:open="!restorePending && (restoreOpen = $event)">
+      <UiDialogContent :show-close-button="false" @interact-outside.prevent @escape-key-down="restorePending && $event.preventDefault()">
         <UiDialogHeader>
           <UiDialogTitle>恢复服务器正文？</UiDialogTitle>
           <UiDialogDescription>
-            编辑区将替换为服务器当前保存的正文。这不会创建、重置或检出版本。
+            编辑区将替换为服务器当前保存的正文。直接恢复会丢弃当前未暂存的正文修改。
           </UiDialogDescription>
         </UiDialogHeader>
         <p v-if="restoreError" role="alert">{{ restoreError }}</p>
@@ -1018,7 +1025,7 @@ onUnmounted(() => {
             </div>
             <span class="text-xs text-muted-foreground">{{ editorMode === 'form' ? '基本信息 · 教育 · 工作' : '纯文本 · UTF-8' }}</span>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto">
+          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
             <ResumeForm v-if="editorMode === 'form'" v-model="markdown" :disabled="Boolean(pendingAction || localDraft)" />
             <template v-else>
               <fieldset :disabled="localDraft !== null" class="flex flex-wrap gap-1 border-b px-3 py-2" aria-label="Markdown 工具栏">
@@ -1079,26 +1086,30 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="flex min-w-0 flex-col overflow-hidden border bg-muted/40 md:min-h-0" :class="{ 'max-md:hidden': mode === 'edit' }">
-          <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2">
-            <h2 class="font-medium">实时预览</h2>
+          <div class="flex shrink-0 flex-col gap-2 border-b bg-card px-3 py-2">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 class="font-medium">实时预览</h2>
+              <span role="status" class="text-xs tabular-nums text-muted-foreground">
+                {{ pagination ? `约 ${pagination.pages} 页` : '页数待确认' }}
+                <template v-if="pagination?.overflowLines"> · 超出约 {{ pagination.overflowLines }} 行</template>
+              </span>
+              <UiButton type="button" size="sm" variant="outline" class="ml-auto" @click="openFullPreview($event)">全屏预览</UiButton>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
-              <div class="hidden gap-1 md:inline-flex" role="group" aria-label="工作区布局">
+              <div class="hidden items-center gap-0.5 rounded-md bg-muted/55 p-0.5 md:inline-flex" role="group" aria-label="工作区布局">
                 <UiButton type="button" size="sm" :variant="splitPreview ? 'ghost' : 'secondary'" :aria-pressed="!splitPreview" title="单栏预览，正文更大" @click="splitPreview = false">单栏</UiButton>
                 <UiButton type="button" size="sm" :variant="splitPreview ? 'secondary' : 'ghost'" :aria-pressed="splitPreview" title="编辑与预览并排" @click="splitPreview = true">并排</UiButton>
               </div>
-              <UiButton type="button" size="sm" variant="outline" @click="openFullPreview($event)">全屏预览</UiButton>
-              <div class="inline-flex gap-1" role="group" aria-label="简历主题">
+              <div class="inline-flex items-center gap-0.5 rounded-md bg-muted/55 p-0.5" role="group" aria-label="简历主题">
                 <UiButton v-for="(theme, option) in resumeThemes" :key="option" type="button" size="sm"
                   :variant="themeId === option ? 'secondary' : 'ghost'" :aria-pressed="themeId === option"
                   :disabled="Boolean(themeWrite) || crossTabChanged !== null" @click="changeTheme(option)">
                   {{ theme.label }}
                 </UiButton>
               </div>
-              <span role="status" class="text-xs tabular-nums text-muted-foreground">
-                {{ pagination ? `约 ${pagination.pages} 页` : '页数待确认' }}
-                <template v-if="pagination?.overflowLines"> · 超出约 {{ pagination.overflowLines }} 行</template>
-              </span>
-              <UiButton type="button" size="sm" variant="outline" :aria-pressed="compact" @click="compact = !compact">紧凑排版</UiButton>
+              <div class="border-l pl-2" role="group" aria-label="排版密度">
+                <UiButton type="button" size="sm" variant="ghost" :aria-pressed="compact" @click="compact = !compact">紧凑排版</UiButton>
+              </div>
             </div>
             <p v-if="themeError" role="alert" class="w-full text-sm text-destructive">{{ themeError }}</p>
           </div>
@@ -1109,7 +1120,7 @@ onUnmounted(() => {
               </UiButton>
             </li>
           </ul>
-          <div class="min-h-0 flex-1 overflow-auto">
+          <div class="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-width:thin]">
             <ResumePreview :content="markdown" :images="images" :compact="compact" :theme-id="themeId" estimate-pages @pagination="pagination = $event" />
           </div>
         </div>

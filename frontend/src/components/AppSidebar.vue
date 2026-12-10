@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useSession } from '@/composables/useSession'
 import AppBrand from './AppBrand.vue'
 import NavMain from './NavMain.vue'
@@ -10,6 +11,7 @@ import { findMenu, navigationMenus, type MenuItem } from '@/lib/session'
 
 const props = withDefaults(defineProps<SidebarProps>(), { collapsible: 'icon' })
 const { state: session } = useSession()
+const router = useRouter()
 const { setOpenMobile } = useSidebar()
 const workspace: MenuItem[] = [
   { path: '/console', title: '工作台', children: [] },
@@ -24,7 +26,8 @@ const menus = computed(() => {
       if (item.path) seen.add(item.path)
       const children = uniqueMenus(item.children)
       if (duplicate) return children
-      return item.path || children.length ? [{ ...item, children }] : []
+      const path = item.path && !router.resolve(item.path).meta.placeholder ? item.path : null
+      return path || children.length ? [{ ...item, path, children }] : []
     })
   }
   const allowed = navigationMenus(session.value.menus)

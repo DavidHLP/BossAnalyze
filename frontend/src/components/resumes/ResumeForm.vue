@@ -96,7 +96,7 @@ const SECTION_NAMES: Record<ResumeFormSection, string> = {
           <UiButton type="button" variant="outline" size="sm" @click="addEducation">添加教育经历</UiButton>
         </div>
         <p v-if="!values.education.length" class="text-sm text-muted-foreground">还没有教育经历。</p>
-        <div v-for="(entry, index) in values.education" :key="'education-' + index" class="flex min-w-0 flex-col gap-3 border p-3">
+        <div v-for="(entry, index) in values.education" :key="'education-' + index" class="flex min-w-0 flex-col gap-3 border-t pt-3">
           <div class="flex items-center justify-between gap-2">
             <p class="text-sm font-medium">教育经历 {{ index + 1 }}</p>
             <UiButton type="button" variant="ghost" size="sm" @click="removeEducation(index)">删除</UiButton>
@@ -132,7 +132,7 @@ const SECTION_NAMES: Record<ResumeFormSection, string> = {
           <UiButton type="button" variant="outline" size="sm" @click="addWork">添加工作经历</UiButton>
         </div>
         <p v-if="!values.work.length" class="text-sm text-muted-foreground">还没有工作经历。</p>
-        <div v-for="(entry, index) in values.work" :key="'work-' + index" class="flex min-w-0 flex-col gap-3 border p-3">
+        <div v-for="(entry, index) in values.work" :key="'work-' + index" class="flex min-w-0 flex-col gap-3 border-t pt-3">
           <div class="flex items-center justify-between gap-2">
             <p class="text-sm font-medium">工作经历 {{ index + 1 }}</p>
             <UiButton type="button" variant="ghost" size="sm" @click="removeWork(index)">删除</UiButton>

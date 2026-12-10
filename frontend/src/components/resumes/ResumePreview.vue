@@ -121,4 +121,9 @@ useEventListener(() => globalThis.document?.fonts, ['loading', 'loadingdone', 'l
 .resume-page {
   zoom: min(1, calc(100cqw / v-bind(resumePageWidth)));
 }
+@media screen {
+  :global(.dark) .resume-preview .resume-page {
+    filter: brightness(0.9);
+  }
+}
 </style>

@@ -128,7 +128,7 @@ const technicalFields = computed(() =>
             rel="noopener noreferrer"
             >公司来源</a
           ></UiButton
-        ><UiButton v-if="jobUrl" as-child
+        ><UiButton v-if="jobUrl" variant="outline" as-child
           ><a :href="jobUrl" target="_blank" rel="noopener noreferrer"
             >职位来源</a
           ></UiButton

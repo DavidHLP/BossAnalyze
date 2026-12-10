@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { RiArrowRightSLine } from '@remixicon/vue'
 import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
 import { useSidebar } from '@/components/ui/sidebar'
 import { findMenu } from '@/lib/session'
 import { menuIcon } from '@/lib/menu-icons'
@@ -52,7 +51,7 @@ async function revealGroup() {
             :aria-current="current ? 'page' : undefined"
             @click="setOpenMobile(false)"
           >
-            <HugeiconsIcon :icon="icon" aria-hidden="true" />
+            <component :is="icon" aria-hidden="true" />
             <span>{{ linkTitle }}</span>
           </RouterLink>
         </UiSidebarMenuButton>
@@ -63,15 +62,14 @@ async function revealGroup() {
             :aria-label="item.path ? `${collapsed || !open ? '展开' : '折叠'}${title}子菜单` : undefined"
             :is-active="active && (collapsed || !item.path)"
             class="h-9 text-sm"
-            :class="item.path && 'w-8 shrink-0 justify-center'"
+            :class="item.path && 'min-h-10 w-10 shrink-0 justify-center'"
             @click="revealGroup"
           >
             <template v-if="collapsed || !item.path">
-              <HugeiconsIcon :icon="icon" aria-hidden="true" />
+              <component :is="icon" aria-hidden="true" />
               <span class="min-w-0 truncate group-data-[collapsible=icon]:sr-only">{{ title }}</span>
             </template>
-            <HugeiconsIcon
-              :icon="ArrowRight01Icon"
+            <RiArrowRightSLine
               class="transition-transform group-data-[collapsible=icon]:hidden"
               :class="{ 'ml-auto': !item.path, 'rotate-90': open }"
               aria-hidden="true"
@@ -97,7 +95,7 @@ async function revealGroup() {
         :aria-current="current ? 'page' : undefined"
         @click="setOpenMobile(false)"
       >
-        <HugeiconsIcon :icon="icon" aria-hidden="true" />
+        <component :is="icon" aria-hidden="true" />
         <span class="group-data-[collapsible=icon]:sr-only">{{ linkTitle }}</span>
       </RouterLink>
     </UiSidebarMenuButton>

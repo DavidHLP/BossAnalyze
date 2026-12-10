@@ -1,53 +1,35 @@
 <script setup lang="ts">
+import { RiArrowRightSLine, RiInformationLine, RiRefreshLine, RiServerLine } from '@remixicon/vue'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { ArrowRight01Icon, InformationCircleIcon, RefreshIcon, ServerStack01Icon } from '@hugeicons/core-free-icons'
-import { useStorage } from '@vueuse/core'
 import { checkServiceHealth } from '@/api/log/accesslog'
 import { useSession } from '@/composables/useSession'
 import { useTheme } from '@/composables/useTheme'
 import { healthSnapshot, settingsFailure } from '@/lib/settings'
 import { findMenu } from '@/lib/session'
-import { THEME_STORAGE_KEY } from '@/lib/theme'
 
 const route = useRoute()
 const { state: session } = useSession()
 const canViewProfile = computed(() => Boolean(findMenu(session.value.menus, '/console/profile')))
-const sections = [
-  { hash: '#account-access', label: '账户与访问' },
-  { hash: '#service-status', label: '服务状态' },
-  { hash: '#appearance', label: '界面显示偏好' },
-]
-const activeSection = computed(() =>
-  sections.find(({ hash }) => hash === route.hash)?.hash ?? '#account-access',
-)
 const themeOptions = [
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
   { value: 'system', label: '跟随系统' },
 ] as const
 
-// useTheme and the settings control synchronize through the same VueUse storage binding.
-useTheme()
-const themeStorageUnavailable = ref(false)
-const preference = useStorage(THEME_STORAGE_KEY, '', undefined, {
-  initOnMounted: true,
-  writeDefaults: false,
-  onError: () => { themeStorageUnavailable.value = true },
-})
-const themeMode = computed(() =>
-  preference.value === 'light' || preference.value === 'dark' ? preference.value : 'system',
-)
+const { mode: themeMode, setMode, storageUnavailable } = useTheme()
+const savedThemeMode = ref('')
+watch(themeMode, () => { savedThemeMode.value = '' }, { flush: 'sync' })
 
 function updateThemeMode(mode: unknown) {
-  if (mode === 'light' || mode === 'dark' || mode === 'system') {
-    preference.value = mode === 'system' ? '' : mode
-  }
+  const option = themeOptions.find(option => option.value === mode)
+  if (!option || option.value === themeMode.value) return
+  setMode(option.value)
+  savedThemeMode.value = option.label
 }
 
 function focusSection(hash: string) {
-  if (!sections.some((section) => section.hash === hash)) return
+  if (!['#account-access', '#service-status', '#appearance'].includes(hash)) return
   document.getElementById(hash.slice(1))?.focus()
 }
 
@@ -90,23 +72,7 @@ onMounted(() => {
       <p class="text-xs text-muted-foreground">查看账户入口与 Spark 日志服务的连通性。</p>
     </header>
 
-    <div class="grid min-w-0 gap-3 md:grid-cols-[minmax(9rem,11rem)_minmax(0,1fr)]">
-      <nav aria-label="页内导航" class="h-fit rounded-lg border bg-muted/50 p-1.5">
-        <p class="px-2 pb-1 pt-1 text-xs font-medium text-muted-foreground">页内导航</p>
-        <ul class="flex flex-wrap gap-1 md:flex-col">
-          <li v-for="section in sections" :key="section.hash">
-            <RouterLink
-              :to="{ path: route.path, query: route.query, hash: section.hash }"
-              :aria-current="activeSection === section.hash ? 'location' : undefined"
-              class="relative block rounded-md px-2.5 py-1.5 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=location]:bg-accent aria-[current=location]:text-accent-foreground"
-            >
-              <span v-if="activeSection === section.hash" class="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" aria-hidden="true" />
-              {{ section.label }}
-            </RouterLink>
-          </li>
-        </ul>
-      </nav>
-
+    <div class="grid min-w-0 gap-3">
       <div class="min-w-0 space-y-3">
         <section
           id="account-access"
@@ -123,13 +89,13 @@ onMounted(() => {
               <UiButton v-if="canViewProfile" variant="outline" size="sm" as-child>
                 <RouterLink to="/console/profile">
                   前往个人中心
-                  <HugeiconsIcon :icon="ArrowRight01Icon" class="size-4" aria-hidden="true" />
+                  <RiArrowRightSLine class="size-4" aria-hidden="true" />
                 </RouterLink>
               </UiButton>
             </UiCardHeader>
             <UiCardContent class="px-4">
               <div class="flex items-start gap-2 border-t pt-2 text-xs text-muted-foreground">
-                <HugeiconsIcon :icon="InformationCircleIcon" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <RiInformationLine class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <p v-if="canViewProfile">个人中心入口按当前账户的访问授权显示。</p>
                 <p v-else>当前账号尚未获授权访问个人中心，请联系管理员。</p>
               </div>
@@ -152,15 +118,14 @@ onMounted(() => {
               <UiCardContent class="flex flex-1 flex-col gap-2 px-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
                   <div class="flex min-w-0 items-center gap-2">
-                    <HugeiconsIcon :icon="ServerStack01Icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <RiServerLine class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <div class="min-w-0">
                       <h3 class="text-sm font-semibold">Spark 日志服务</h3>
                       <p class="text-xs text-muted-foreground">网关连通检查</p>
                     </div>
                   </div>
-                  <UiButton size="sm" :aria-disabled="healthState === 'loading'" @click="checkHealth">
-                    <HugeiconsIcon
-                      :icon="RefreshIcon"
+                  <UiButton size="sm" variant="outline" :aria-disabled="healthState === 'loading'" @click="checkHealth">
+                    <RiRefreshLine
                       class="size-4"
                       :class="{ 'motion-safe:animate-spin': healthState === 'loading' }"
                       aria-hidden="true"
@@ -218,11 +183,10 @@ onMounted(() => {
                 <p class="text-xs text-muted-foreground">外观偏好仅保存在当前浏览器，即时生效。</p>
               </UiCardHeader>
               <UiCardContent class="flex flex-1 flex-col px-4">
-                <p v-if="themeStorageUnavailable" role="status" class="text-sm text-muted-foreground">
-                  当前浏览器无法保存外观偏好。
+                <p v-if="storageUnavailable" role="status" class="text-sm text-muted-foreground">
+                  当前浏览器无法保存外观偏好，本次调整仍会生效。
                 </p>
                 <UiRadioGroup
-                  v-else
                   :model-value="themeMode"
                   @update:model-value="updateThemeMode"
                   aria-label="外观模式"
@@ -238,6 +202,7 @@ onMounted(() => {
                     {{ option.label }}
                   </label>
                 </UiRadioGroup>
+                <p role="status" class="mt-2 min-h-4 text-xs text-muted-foreground">{{ savedThemeMode ? `外观偏好已更新 · ${savedThemeMode}` : '' }}</p>
               </UiCardContent>
             </UiCard>
           </section>

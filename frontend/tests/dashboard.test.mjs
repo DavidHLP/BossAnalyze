@@ -5,12 +5,140 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AxiosError } from 'axios'
-import { dashboardSnapshot, formatPercentage, peakVisits, visitShare } from '../src/lib/dashboard.ts'
-import { heatBuckets, ipDistribution, logReadStatus, logTotals, weekdayDistribution } from '../src/lib/log-analysis.ts'
+import { compareVisitWindows, dashboardSnapshot, formatPercentage, peakVisits, visitShare } from '../src/lib/dashboard.ts'
+import { heatBuckets, heatLevel, ipDistribution, logReadStatus, logTotals, weekdayDistribution } from '../src/lib/log-analysis.ts'
 import { permissionDenied } from '../src/lib/rbac-mutations.ts'
 import request from '../src/utils/request/request.ts'
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/dashboard.json', import.meta.url)))
+
+test('compares complete neighboring 24-hour windows and skips gaps', () => {
+  const hours = Array.from({ length: 48 }, (_, index) => ({
+    label: new Date(Date.UTC(2026, 9, 30, index)).toISOString().slice(0, 13).replace('T', ' '),
+    count: index < 24 ? 2 : 3,
+  }))
+  const comparison = compareVisitWindows(hours)
+  assert.equal(comparison.previousTotal, 48)
+  assert.equal(comparison.currentTotal, 72)
+  assert.equal(comparison.current[0].label, '2026-10-31 00')
+  assert.equal(compareVisitWindows(hours.filter((_, index) => index !== 8)), null)
+  const gap = [...hours.slice(0, 8), hours[9], ...hours.slice(9)]
+  assert.equal(compareVisitWindows(gap), null)
+})
+
+async function viewServer(t) {
+  const { createServer } = await import('vite')
+  const vite = await createServer({
+    root: new URL('../', import.meta.url).pathname,
+    appType: 'custom',
+    server: { middlewareMode: true, ws: false, watch: null },
+  })
+  t.after(() => vite.close())
+  return vite
+}
+
+test('the trend renders the previous hourly average only when both windows are complete', async (t) => {
+  const { createSSRApp } = await import('vue')
+  const { renderToString } = await import('vue/server-renderer')
+  const vite = await viewServer(t)
+  const { default: VisitChart } = await vite.ssrLoadModule('/src/components/dashboard/VisitChart.vue')
+  const { installComponents, ui } = await vite.ssrLoadModule('/src/ui-components.ts')
+  const hours = Array.from({ length: 48 }, (_, index) => ({
+    label: new Date(Date.UTC(2026, 9, 30, index)).toISOString().slice(0, 13).replace('T', ' '),
+    count: index < 24 ? 6 : 3,
+  }))
+  async function render(buckets) {
+    const app = createSSRApp(VisitChart, { hours: buckets })
+    installComponents(app, ui)
+    return renderToString(app)
+  }
+  const complete = await render(hours)
+  assert.match(complete, /前 24 小时均值 6 次 \/ 小时/)
+  assert.match(complete, /style="height:50%;"/)
+  assert.match(complete, /style="bottom:100%;"/)
+  assert.match(complete, /role="radio"[^>]*aria-checked="true"[^>]*aria-controls=/)
+  const detailsId = complete.match(/role="radio"[^>]*aria-controls="([^"]+)"/)?.[1]
+  assert.ok(detailsId && complete.includes(`id="${detailsId}"`))
+  assert.match(complete, /<button[^>]*aria-expanded="false"[^>]*>.*?小时明细/)
+  assert.match(complete, /24 个时段 · 可用方向键选择时段/)
+  assert.match(complete, /下载小时明细 CSV/)
+  assert.doesNotMatch(await render(hours.slice(1)), /前 24 小时均值|style="bottom:100%;"/)
+})
+
+test('minute heat levels distinguish missing data, zero and the five visit bands', () => {
+  const counts = [undefined, 0, 1, 4, 5, 14, 15, 29, 30, 59, 60, 120]
+  assert.deepEqual(counts.map(count => heatLevel(count, 'minutes')),
+    [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6])
+  assert.deepEqual([99, 100, 400, 800, 1500].map(count => heatLevel(count)), [2, 3, 4, 5, 6])
+})
+
+test('minute heatmap renders six rows of exact timestamps and keeps arrow movement in the grid', async (t) => {
+  const { createSSRApp } = await import('vue')
+  const { renderToString } = await import('vue/server-renderer')
+  const vite = await viewServer(t)
+  const { default: LogHeatmap } = await vite.ssrLoadModule('/src/components/dashboard/LogHeatmap.vue')
+  const { installComponents, ui } = await vite.ssrLoadModule('/src/ui-components.ts')
+  const hour = '2026-10-30 13'
+  let move
+  const app = createSSRApp({
+    ...LogHeatmap,
+    setup(props, context) {
+      const state = LogHeatmap.setup(props, context)
+      state.mode.value = 'minutes'
+      move = state.move
+      return state
+    },
+  }, { buckets: { hours: [], minutes: [{ label: hour + ':10', count: 5 }] } })
+  installComponents(app, ui)
+  const html = await renderToString(app)
+  const tableClass = html.match(/<table class="([^"]+)"/)?.[1].split(' ') ?? []
+  assert.ok(tableClass.includes('w-full') && tableClass.includes('table-fixed'))
+  assert.ok(tableClass.every(className => !className.includes('min-w-')))
+  const minuteHeaderClasses = html.match(/<th scope="col" class="([^"]+)">分钟<\/th>/)?.[1].split(' ')
+  assert.ok(minuteHeaderClasses?.includes('w-12') && minuteHeaderClasses.includes('sm:w-14'))
+  assert.doesNotMatch(html, /左右滑动查看更多时间/)
+  const rows = [...html.matchAll(/<tr><th scope="row"[^>]*>(:[0-9–]+)<\/th>(.*?)<\/tr>/g)]
+  assert.deepEqual(rows.map(row => row[1]), [':00–09', ':10–19', ':20–29', ':30–39', ':40–49', ':50–59'])
+  const timestamps = Array.from({ length: 60 }, (_, minute) => hour + ':' + String(minute).padStart(2, '0'))
+  assert.deepEqual(rows.flatMap((row, ri) => {
+    const cells = [...row[2].matchAll(/data-row="(\d)" data-col="(\d)"[^>]*aria-label="([^"]+) · /g)]
+    assert.deepEqual(cells.map(cell => [Number(cell[1]), Number(cell[2])]),
+      Array.from({ length: 10 }, (_, ci) => [ri, ci]))
+    return cells.map(cell => cell[3])
+  }), timestamps)
+  assert.deepEqual([...html.matchAll(/<option value="([^"]+:\d\d)"/g)].map(option => option[1]), timestamps)
+  assert.match(html, /aria-label="2026-10-30 13:10 · 5 次访问"[^>]*bg-chart-1\/30/)
+  assert.match(html, /5–14/)
+  assert.doesNotMatch(html, /100–399/)
+
+  const focused = []
+  const currentTarget = { closest: () => ({
+    querySelector: selector => ({ focus: () => focused.push(selector) }),
+  }) }
+  move({ key: 'ArrowDown', currentTarget, preventDefault() {} }, 0, 0)
+  move({ key: 'ArrowRight', currentTarget, preventDefault() {} }, 1, 0)
+  move({ key: 'ArrowDown', currentTarget, preventDefault() {} }, 5, 0)
+  assert.deepEqual(focused, ['[data-row="1"][data-col="0"]', '[data-row="1"][data-col="1"]'])
+
+  const hourlyApp = createSSRApp(LogHeatmap, {
+    buckets: { hours: [{ label: hour, count: 5 }], minutes: [] },
+  })
+  installComponents(hourlyApp, ui)
+  const hourlyHtml = await renderToString(hourlyApp)
+  assert.ok(hourlyHtml.match(/<table class="([^"]+)"/)?.[1].split(' ')
+    .includes('max-sm:min-w-[28rem]'))
+  assert.ok(hourlyHtml.match(/<th scope="col" class="([^"]+)">日期<\/th>/)?.[1].split(' ')
+    .includes('w-11'))
+  assert.match(hourlyHtml, /<p class="[^"]*\bsm:hidden">左右滑动查看更多时间<\/p>/)
+})
+
+test('browser distribution preserves the distinct categories published in a snapshot', () => {
+  const snapshot = dashboardSnapshot({
+    ...fixture,
+    deviceStats: { ...fixture.deviceStats, browsers: { Chrome: { count: 80 }, Edge: { count: 20 } } },
+  })
+  assert.deepEqual(snapshot.browsers, [{ label: 'Chrome', count: 80 }, { label: 'Edge', count: 20 }])
+})
 
 test('extended log adapters reject missing fields while accepting published empty snapshots', () => {
   for (const adapt of [logTotals, heatBuckets, ipDistribution, weekdayDistribution]) {

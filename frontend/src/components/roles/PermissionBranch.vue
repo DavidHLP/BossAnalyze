@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
+import { RiArrowRightSLine } from '@remixicon/vue'
 import type { PermissionNode } from '@/lib/roles'
 
-defineProps<{ node: PermissionNode; selected: number[]; collapsed: number[]; disabled?: boolean }>()
+const props = defineProps<{ node: PermissionNode; selected: number[]; partial: ReadonlySet<number>; collapsed: number[]; disabled?: boolean }>()
 const emit = defineEmits<{ toggle: [id: number, checked: boolean]; expand: [id: number, open: boolean] }>()
+
+function toggle(value: boolean | 'indeterminate') {
+  // A mixed parent is already granted. Toggling it clears the branch.
+  emit('toggle', props.node.id, value === true && !props.partial.has(props.node.id))
+}
 </script>
 
 <template>
@@ -19,17 +23,18 @@ const emit = defineEmits<{ toggle: [id: number, checked: boolean]; expand: [id: 
             :aria-label="`展开或收起${node.title}`"
             class="group shrink-0"
           >
-            <HugeiconsIcon :icon="ArrowRight01Icon" class="size-4 group-data-open:rotate-90"
+            <RiArrowRightSLine class="size-4 group-data-open:rotate-90"
               aria-hidden="true" />
           </UiButton>
         </UiCollapsibleTrigger>
         <span v-else class="w-8 shrink-0" aria-hidden="true" />
         <UiCheckbox
-          :model-value="selected.includes(node.id)"
+          :model-value="partial.has(node.id) ? 'indeterminate' : selected.includes(node.id)"
+          :title="partial.has(node.id) ? '部分子项已授权' : undefined"
           :disabled="disabled || !node.permission"
           :aria-label="`授权${node.title}`"
           class="shrink-0"
-          @update:model-value="(value) => emit('toggle', node.id, value === true)"
+          @update:model-value="toggle"
         />
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -50,6 +55,7 @@ const emit = defineEmits<{ toggle: [id: number, checked: boolean]; expand: [id: 
             :key="child.id"
             :node="child"
             :selected="selected"
+            :partial="partial"
             :collapsed="collapsed"
             :disabled="disabled"
             @expand="(id, open) => emit('expand', id, open)"

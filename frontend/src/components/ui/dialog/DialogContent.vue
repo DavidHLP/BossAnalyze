@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<DialogContentProps & { class?: HTMLAttrib
 })
 const emits = defineEmits<DialogContentEmits>()
 
-const delegatedProps = reactiveOmit(props, 'class')
+const delegatedProps = reactiveOmit(props, 'class', 'showCloseButton')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
 </script>
@@ -31,28 +31,30 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 <template>
   <DialogPortal>
     <DialogOverlay />
-    <DialogContent
-      data-slot="dialog-content"
-      v-bind="{ ...$attrs, ...forwarded }"
-      :class="cn(
-        'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 content-start gap-6 overflow-y-auto overscroll-contain sm:max-w-md',
-        'bg-popover text-popover-foreground ring-foreground/5 rounded-4xl p-6 text-sm ring-1 outline-none',
-        'data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 duration-100',
-        props.class,
-      )"
-    >
-      <slot />
-
-      <DialogClose
-        v-if="showCloseButton"
-        data-slot="dialog-close"
-        as-child
+    <div class="pointer-events-none fixed inset-0 z-50 grid grid-rows-[1fr_auto_1fr] justify-items-center p-4 sm:grid-rows-[38.2fr_auto_61.8fr]">
+      <DialogContent
+        data-slot="dialog-content"
+        v-bind="{ ...$attrs, ...forwarded }"
+        :class="cn(
+          'pointer-events-auto relative row-start-2 grid max-h-[calc(100dvh-2rem)] w-full content-start gap-6 overflow-y-auto overscroll-contain sm:max-w-md',
+          'bg-popover text-popover-foreground ring-foreground/5 rounded-4xl p-6 text-sm ring-1 outline-none',
+          'data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 duration-100 motion-reduce:animate-none',
+          props.class,
+        )"
       >
-        <Button variant="ghost" class="absolute top-4 right-4" size="icon-sm">
-          <RiCloseLine />
-          <span class="sr-only">关闭</span>
-        </Button>
-      </DialogClose>
-    </DialogContent>
+        <slot />
+
+        <DialogClose
+          v-if="showCloseButton"
+          data-slot="dialog-close"
+          as-child
+        >
+          <Button variant="ghost" class="absolute top-4 right-4" size="icon-sm">
+            <RiCloseLine />
+            <span class="sr-only">关闭</span>
+          </Button>
+        </DialogClose>
+      </DialogContent>
+    </div>
   </DialogPortal>
 </template>

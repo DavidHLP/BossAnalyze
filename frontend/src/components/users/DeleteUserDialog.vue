@@ -63,6 +63,12 @@ async function remove() {
     document.querySelector<HTMLElement>('#delete-user-password')?.focus()
   }
 }
+function focusPassword(event: Event) {
+  const field = document.querySelector<HTMLInputElement>('#delete-user-password:not(:disabled)')
+  if (!field) return
+  event.preventDefault()
+  field.focus()
+}
 </script>
 
 <template>
@@ -79,6 +85,7 @@ async function remove() {
       class="sm:max-w-[400px]"
       @pointer-down-outside.prevent
       @interact-outside.prevent
+      @open-auto-focus="focusPassword"
       @close-auto-focus="emit('closeAutoFocus', $event)"
       @escape-key-down="
         (event) => {
