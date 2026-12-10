@@ -3,9 +3,6 @@ import { computed, onMounted, ref, shallowRef } from 'vue'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import {
   RefreshIcon,
-  ViewIcon,
-  UserGroupIcon,
-  ChartHistogramIcon,
   Clock01Icon,
   Database02Icon,
   Globe02Icon,
@@ -27,20 +24,18 @@ const metrics = computed(() => {
   const peak = data && peakVisits(data.hours)
   const peakHour = data?.hours.find(({ count }) => count === peak)
   return [
-    { title: '总访问量', value: data?.visits ?? null, note: '快照累计访问次数', icon: ViewIcon },
-    { title: '独立访客', value: data?.visitors ?? null, note: '按 IP 去重', icon: UserGroupIcon },
+    { title: '总访问量', value: data?.visits ?? null, note: '快照累计访问次数' },
+    { title: '独立访客', value: data?.visitors ?? null, note: '按 IP 去重' },
     {
       title: '全快照峰值小时',
       value: peak,
       hour: peakHour?.label.slice(11),
       note: '峰值小时内访问次数',
-      icon: Clock01Icon,
     },
     {
       title: '活跃小时数',
       value: data?.hours.filter((row) => row.count > 0).length ?? null,
       note: '访问量大于零的小时',
-      icon: ChartHistogramIcon,
     },
   ]
 })
@@ -67,32 +62,31 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-4" aria-labelledby="dashboard-title">
-    <header class="space-y-2">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <h1 id="dashboard-title" class="text-3xl font-semibold tracking-tight">数据看板</h1>
-        <div class="flex flex-wrap gap-2">
-          <UiButton as-child variant="outline"><RouterLink to="/console/logs">扩展日志分析</RouterLink></UiButton>
-          <UiButton :aria-disabled="pending" @click="refresh">
-            <HugeiconsIcon
-              :icon="RefreshIcon"
-              :class="{ 'motion-safe:animate-spin': pending }"
-              data-icon="inline-start"
-              aria-hidden="true"
-            />
-            {{ pending ? '正在读取…' : '刷新快照' }}
-          </UiButton>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-baseline gap-x-4 gap-y-2 text-xs text-muted-foreground">
-        <p v-if="snapshot" class="flex flex-wrap items-center gap-x-2 gap-y-1">
+  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="dashboard-title">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 id="dashboard-title" class="text-2xl font-semibold tracking-tight">数据看板</h1>
+        <p v-if="snapshot" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <HugeiconsIcon :icon="Clock01Icon" class="size-4" aria-hidden="true" />
           快照时间
-          <time :datetime="snapshot.generatedAt" class="break-all font-mono tabular-nums text-foreground">
+          <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="break-all font-mono tabular-nums text-foreground">
             {{ snapshotTime(snapshot.generatedAt) }}
           </time>
         </p>
-        <p>{{ snapshotScope }}</p>
+        <p class="hidden text-xs text-muted-foreground lg:block" :title="snapshotScope">
+          <span class="cursor-help border-b border-dotted border-muted-foreground/40">统计口径</span>
+          <span class="sr-only">：{{ snapshotScope }}</span>
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <UiButton as-child variant="outline" size="sm"><RouterLink to="/console/logs">扩展日志分析</RouterLink></UiButton>
+        <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending" :aria-busy="pending" aria-label="刷新快照" title="刷新快照" @click="refresh">
+          <HugeiconsIcon
+            :icon="RefreshIcon"
+            :class="{ 'motion-safe:animate-spin': pending }"
+            aria-hidden="true"
+          />
+        </UiButton>
       </div>
     </header>
 
@@ -113,23 +107,19 @@ onMounted(load)
       <UiAlertDescription>日志服务尚未返回分析快照，请在快照生成后刷新。</UiAlertDescription>
     </UiAlert>
 
-    <div
+    <dl
       v-if="!failed"
       :aria-busy="pending"
-      class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      class="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4"
     >
-      <UiCard v-for="(metric, index) in metrics" :key="metric.title" class="min-w-0 gap-1 py-3">
-        <UiCardHeader class="flex flex-row items-center justify-between gap-2 px-4">
-          <h2 class="text-sm font-medium text-muted-foreground">{{ metric.title }}</h2>
-          <HugeiconsIcon :icon="metric.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </UiCardHeader>
-        <UiCardContent class="space-y-1 px-4">
-          <UiSkeleton v-if="pending" class="h-9 w-24" />
-          <p
-            v-else
-            class="break-words font-mono text-2xl font-semibold tabular-nums"
-            :class="{ 'text-accent-data-foreground': index === 0 }"
-          >
+      <div v-for="(metric, index) in metrics" :key="metric.title" class="flex min-w-0 flex-col bg-card px-3 py-1.5">
+        <dt class="text-xs font-medium text-muted-foreground">{{ metric.title }}</dt>
+        <dd
+          class="flex min-h-7 min-w-0 items-center break-words font-mono text-xl font-semibold tabular-nums"
+          :class="{ 'text-accent-data-foreground': index === 0 }"
+        >
+          <UiSkeleton v-if="pending" class="h-6 w-24 motion-reduce:animate-none" />
+          <template v-else>
             <template v-if="metric.value != null">
               <template v-if="metric.hour">
                 {{ metric.hour }} <span class="text-xs font-normal">时</span> ·
@@ -139,15 +129,15 @@ onMounted(load)
               <span aria-hidden="true">—</span>
               <span class="sr-only">暂无数据</span>
             </template>
-          </p>
-          <p class="text-xs text-muted-foreground">{{ metric.note }}</p>
-        </UiCardContent>
-      </UiCard>
-    </div>
+          </template>
+        </dd>
+        <dd class="text-xs leading-normal text-muted-foreground">{{ metric.note }}</dd>
+      </div>
+    </dl>
 
     <div v-if="pending" role="status" class="space-y-4">
       <span class="sr-only">正在加载看板数据</span>
-      <UiSkeleton class="h-80" />
+      <UiSkeleton class="h-56" />
       <div class="grid gap-4 lg:grid-cols-2">
         <UiSkeleton class="h-40" />
         <UiSkeleton class="h-40" />
@@ -156,56 +146,61 @@ onMounted(load)
     <template v-else-if="snapshot">
       <VisitChart :hours="snapshot.hours" />
 
-      <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+      <div class="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <DistributionCard
+          compact
           title="浏览器分布"
           :icon="Globe02Icon"
-          note="按 UA 规则，带 Chrome 标识的 Edge 访问计入 Chrome。"
+          note="Edge 计入 Chrome"
           :rows="snapshot.browsers"
         />
         <DistributionCard
+          compact
+          :show-detail="false"
           title="HTTP 请求方法分布"
           :icon="ComputerTerminal01Icon"
-          note="占比以该组所示请求次数为分母。"
+          note="按请求次数计算占比"
           :rows="snapshot.methods"
         />
         <DistributionCard
           v-if="snapshot.countries.length"
+          compact
+          class="sm:col-span-2 xl:col-span-1"
           title="国家 / 地区分布"
           :icon="Globe02Icon"
-          note="占比以快照总访问量为分母。"
+          note="按总访问量计算占比"
           :rows="snapshot.countries"
           :total-visits="snapshot.visits"
         />
       </div>
 
-      <UiCard class="min-w-0 gap-2 py-3">
-        <UiCardHeader class="px-5">
-          <h2 class="text-base font-semibold">热门访问路径 Top 10</h2>
+      <UiCard class="min-w-0 gap-1 py-1.5">
+        <UiCardHeader class="px-4">
+          <h2 class="text-sm font-semibold">热门访问路径 Top 10</h2>
         </UiCardHeader>
-        <UiCardContent class="px-5">
-          <UiTable v-if="snapshot.pages.length">
+        <UiCardContent class="px-4">
+          <UiTable v-if="snapshot.pages.length" class="text-xs leading-[17px]">
             <UiTableCaption class="sr-only">当前分析快照中的热门访问路径</UiTableCaption>
             <UiTableHeader>
               <UiTableRow class="bg-muted/50">
-                <UiTableHead class="h-auto w-12 py-1 text-xs">序号</UiTableHead>
-                <UiTableHead class="h-auto py-1 text-xs">API 请求路径</UiTableHead>
-                <UiTableHead class="h-auto py-1 text-right text-xs">访问次数</UiTableHead>
-                <UiTableHead class="h-auto py-1 text-right text-xs">占快照总访问量</UiTableHead>
+                <UiTableHead class="h-6 w-12 py-0">序号</UiTableHead>
+                <UiTableHead class="h-6 py-0">API 请求路径</UiTableHead>
+                <UiTableHead class="h-6 py-0 text-right">访问次数</UiTableHead>
+                <UiTableHead class="h-6 py-0 text-right">占快照总访问量</UiTableHead>
               </UiTableRow>
             </UiTableHeader>
             <UiTableBody>
               <UiTableRow v-for="(row, index) in snapshot.pages" :key="row.label">
-                <UiTableCell class="py-1 text-xs font-mono tabular-nums text-muted-foreground">
+                <UiTableCell class="py-0 font-mono tabular-nums text-muted-foreground">
                   {{ String(index + 1).padStart(2, '0') }}
                 </UiTableCell>
-                <UiTableCell class="py-1 text-xs whitespace-normal break-all font-mono font-medium">
+                <UiTableCell class="py-0 whitespace-normal break-all font-mono font-medium">
                   {{ row.label }}
                 </UiTableCell>
-                <UiTableCell class="py-1 text-xs text-right font-mono tabular-nums">
+                <UiTableCell class="py-0 text-right font-mono tabular-nums">
                   {{ number.format(row.count) }}
                 </UiTableCell>
-                <UiTableCell class="py-1 text-xs text-right font-mono tabular-nums text-muted-foreground">
+                <UiTableCell class="py-0 text-right font-mono tabular-nums text-muted-foreground">
                   {{ formatPercentage(visitShare(row.count, snapshot.visits)) }}
                 </UiTableCell>
               </UiTableRow>

@@ -32,7 +32,7 @@ const breadcrumbs = computed(() => {
     return route.path === root.path ? [root] : [root, { title: route.meta.title ?? '简历', path: route.path }]
   }
   if (route.path === '/console/logs') return [
-    { title: '数据看板', path: '/console/dashboard' },
+    { title: '系统管理', path: '' },
     { title: '扩展日志分析', path: route.path },
   ]
   if (!trail.value.length) return [{ title: '未命名功能', path: route.path }]
@@ -66,7 +66,6 @@ watch(() => route.path, async () => {
     <UiSidebarInset class="min-w-0 max-md:pt-(--console-header-height)">
       <header class="console-header flex h-(--console-header-height) shrink-0 items-center gap-2 border-b px-4 sm:gap-3 md:px-6">
         <UiSidebarTrigger class="-ml-1" title="切换侧栏（⌘B / Ctrl+B）" />
-        <UiSeparator orientation="vertical" class="mr-2 data-[orientation=vertical]:h-4" />
         <UiBreadcrumb class="min-w-0 flex-1">
           <UiBreadcrumbList class="flex-nowrap text-sm">
             <template v-for="(item, index) in breadcrumbs" :key="index">
@@ -92,7 +91,7 @@ watch(() => route.path, async () => {
         ref="main"
         tabindex="-1"
         aria-label="主内容"
-        class="flex flex-1 flex-col gap-6 p-4 md:p-8"
+        class="flex flex-1 flex-col gap-6 p-4 md:p-8 focus-visible:outline-none"
       >
         <div
           v-if="crossTabChanged"

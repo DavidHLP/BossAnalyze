@@ -45,7 +45,7 @@ export const resumeThemeCss = (['basic', 'modern'] as const).map(id => {
       ${prefix}-padding: ${rule ? '0.2em' : '0'};
     `
   }).join('')
-  return `.resume-body${id === 'modern' ? '[data-resume-theme="modern"]' : ''} {
+  return `.resume-doc${id === 'modern' ? '[data-resume-theme="modern"]' : ''} {
     --resume-rule-color: ${ruleColor};
     --resume-link-color: ${linkColor};
     ${headingVariables}

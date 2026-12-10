@@ -230,11 +230,23 @@ function lockGrant() {
   notice.value = '授权已提交，未确认。请在该角色的菜单授权面板重新读取。'
 }
 function confirmDelete(event: Event, role: ManagedRole) {
-  if (locked.value || !session.owns(owner) || awaitingRead.has(role.id) || role.id === actorId.value || isDefaultRole(role)) return
+  if (!canDeleteRole(role)) return
   deleteTrigger = event.currentTarget as HTMLElement
   deletion.value = role
   deleteFailure.value = ''
   roleInUse.value = false
+}
+
+function canDeleteRole(role: ManagedRole) {
+  return !locked.value && session.owns(owner) && !awaitingRead.has(role.id) &&
+    role.id !== actorId.value && !isDefaultRole(role)
+}
+
+function deleteRoleReason(role: ManagedRole) {
+  if (isDefaultRole(role)) return '系统默认角色不可删除'
+  if (role.id === actorId.value) return '无法删除当前账号的角色'
+  if (awaitingRead.has(role.id)) return '请先确认当前授权状态'
+  return locked.value ? '当前页面暂不可提交写入操作' : undefined
 }
 
 async function hasLinkedUsers(roleId: number) {
@@ -300,16 +312,16 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-6" aria-labelledby="roles-title">
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <div class="space-y-1">
-        <h1 id="roles-title" class="text-2xl font-semibold tracking-tight sm:text-3xl">角色管理</h1>
-        <p class="text-sm text-muted-foreground">维护角色信息、菜单访问与操作权限。</p>
+  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="roles-title">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 id="roles-title" class="text-2xl font-semibold tracking-tight">角色管理</h1>
+        <p class="text-xs text-muted-foreground">维护角色信息、菜单访问与操作权限。</p>
       </div>
-      <UiButton :disabled="locked" @click="show($event, 'create')"
+      <UiButton size="sm" :disabled="locked" @click="show($event, 'create')"
         ><HugeiconsIcon
           :icon="Add01Icon"
-          class="size-4"
+          class="size-3.5"
           data-icon="inline-start"
           aria-hidden="true"
         />新增角色</UiButton
@@ -356,25 +368,26 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
     >
 
     <form
-      class="flex min-w-0 flex-wrap items-end gap-x-6 gap-y-4 rounded-lg border border-border bg-card p-4"
+      class="flex min-w-0 flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2.5"
       aria-label="角色筛选"
       @submit.prevent="search"
     >
-      <UiField class="w-full sm:w-64"
-        ><UiFieldLabel for="roles-search">角色名称</UiFieldLabel
+      <UiField class="w-full gap-1 sm:w-64"
+        ><UiFieldLabel for="roles-search" class="text-xs">角色名称</UiFieldLabel
         ><UiInput
           id="roles-search"
           v-model="filters.name"
+          class="h-8"
           placeholder="按角色名称搜索"
           :disabled="pending"
           maxlength="255"
       /></UiField>
-      <UiField class="w-full sm:w-auto"
-        ><UiFieldLabel as="span">状态</UiFieldLabel
+      <UiField class="w-full gap-1 sm:w-auto"
+        ><UiFieldLabel as="span" class="text-xs">状态</UiFieldLabel
         ><UiRadioGroup
           v-model="filters.status"
           aria-label="筛选角色状态"
-          class="flex min-h-8 flex-wrap gap-4"
+          class="flex min-h-8 flex-wrap gap-3"
           :disabled="pending"
           ><label
             v-for="option in [
@@ -383,27 +396,27 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               { value: '0', label: '停用' },
             ]"
             :key="option.value"
-            class="flex cursor-pointer items-center gap-2 text-sm"
+            class="flex cursor-pointer items-center gap-1.5 text-xs"
             ><UiRadioGroupItem :value="option.value" />{{ option.label }}</label
           ></UiRadioGroup
         ></UiField
       >
       <div class="flex gap-2">
-        <UiButton type="submit" variant="secondary" :aria-disabled="pending || sessionChanged"
+        <UiButton type="submit" variant="outline" size="sm" :aria-disabled="pending || sessionChanged"
           ><HugeiconsIcon
             :icon="Search01Icon"
-            class="size-4"
+            class="size-3.5"
             data-icon="inline-start"
             aria-hidden="true"
           />查询</UiButton
-        ><UiButton type="button" variant="outline" :disabled="pending" @click="reset"
+        ><UiButton type="button" variant="outline" size="sm" :disabled="pending" @click="reset"
           >重置</UiButton
         >
       </div>
     </form>
 
-    <div class="w-full min-w-0 max-w-3xl rounded-lg border border-border bg-card" :aria-busy="pending">
-      <div class="flex items-center justify-between gap-3 border-b-[0.5px] border-border/70 p-4">
+    <div class="w-full min-w-0 rounded-lg border border-border bg-card" :aria-busy="pending">
+      <div class="flex items-center justify-between gap-3 border-b-[0.5px] border-border/70 px-3 py-2">
         <h2 ref="listTitle" tabindex="-1" class="text-sm font-medium">
           角色列表
           <span class="ml-2 font-normal text-muted-foreground">
@@ -412,13 +425,13 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             <template v-else>共 <span class="font-mono tabular-nums">{{ filtered.length }}</span> 个角色</template>
           </span>
         </h2>
-        <UiButton variant="ghost" size="sm" :aria-disabled="pending || sessionChanged" @click="refreshRoles"
+        <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending || sessionChanged" :aria-busy="pending" aria-label="刷新角色列表" title="刷新角色列表" @click="refreshRoles"
           ><HugeiconsIcon
             :icon="RefreshIcon"
             class="size-4"
             :class="{ 'motion-safe:animate-spin': pending }"
             aria-hidden="true"
-          />{{ pending ? '读取中…' : '刷新' }}</UiButton
+          /></UiButton
         >
       </div>
       <div
@@ -469,60 +482,64 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           >清除筛选</UiButton
         ><UiButton v-else variant="outline" :disabled="locked" @click="show($event, 'create')">新增角色</UiButton>
       </div>
-      <UiTable v-else>
+      <UiTable v-else class="text-[13px]">
         <UiTableCaption class="sr-only">角色名称、状态、权限数量及操作</UiTableCaption>
         <UiTableHeader
           ><UiTableRow class="border-b-[0.5px]"
-            ><UiTableHead class="px-4">角色</UiTableHead
-            ><UiTableHead class="hidden text-center sm:table-cell">状态</UiTableHead
-            ><UiTableHead class="hidden text-right md:table-cell">权限数</UiTableHead
-            ><UiTableHead class="hidden lg:table-cell">备注</UiTableHead
+            ><UiTableHead class="h-8 px-3 text-xs">角色</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-center text-xs sm:table-cell">状态</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-right text-xs md:table-cell">权限数</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-xs lg:table-cell">备注</UiTableHead
             ><UiTableHead
-              class="sticky right-0 z-10 w-44 min-w-44 bg-card text-center shadow-[-4px_0_6px_-6px_var(--border)]"
+              class="sticky right-0 z-10 h-8 w-40 min-w-40 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
               >操作</UiTableHead
             ></UiTableRow
           ></UiTableHeader
         >
         <UiTableBody
-          ><UiTableRow v-for="role in visible" :key="role.id" class="border-b-[0.5px] hover:bg-muted">
-            <UiTableCell class="min-w-36 whitespace-normal px-4"
-              ><UiButton
-                variant="ghost"
-                class="h-auto max-w-56 justify-start whitespace-normal break-all p-0 text-left font-medium hover:bg-transparent hover:text-accent-data-foreground hover:underline underline-offset-4"
-                :aria-label="`查看${role.roleName}`"
-                @click="show($event, 'view', role)"
-                >{{ role.roleName }}</UiButton
-              >
-              <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <span class="font-mono tabular-nums">ID {{ role.id }}</span>
+          ><UiTableRow v-for="role in visible" :key="role.id" class="border-b-[0.5px] bg-card [&>td]:h-11 [&>td]:py-1">
+            <UiTableCell class="min-w-0 px-3"
+              ><div class="flex min-w-0 items-center gap-2">
+                <UiButton
+                  variant="link"
+                  class="h-5 min-w-0 max-w-80 justify-start truncate p-0 text-left text-[13px] font-medium leading-5"
+                  :aria-label="`查看${role.roleName}`"
+                  :title="role.roleName"
+                  @click="show($event, 'view', role)"
+                  >{{ role.roleName }}</UiButton
+                >
+                <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">ID {{ role.id }}</span>
+              </div>
+              <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs leading-4 text-muted-foreground">
                 <StatusBadge v-if="isDefaultRole(role)">系统默认</StatusBadge>
                 <StatusBadge v-if="role.id === actorId">当前账号</StatusBadge>
                 <StatusBadge v-if="awaitingRead.has(role.id)" tone="warning">授权未确认</StatusBadge>
                 <StatusBadge class="sm:hidden"
-                  :tone="role.status === 1 ? 'success' : role.status === 0 ? 'warning' : 'neutral'">
+                  :tone="role.status === 1 ? 'success' : 'neutral'">
                   {{ role.status === 1 ? '启用' : role.status === 0 ? '停用' : '未知' }}
                 </StatusBadge>
                 <span class="md:hidden"><span class="font-mono tabular-nums">{{ role.permissions.length }}</span> 项权限</span>
               </div></UiTableCell
             >
-            <UiTableCell class="hidden text-center sm:table-cell"
-              ><StatusBadge :tone="role.status === 1 ? 'success' : role.status === 0 ? 'warning' : 'neutral'"
+            <UiTableCell class="hidden px-3 text-center sm:table-cell"
+              ><StatusBadge :tone="role.status === 1 ? 'success' : 'neutral'"
                 >{{ role.status === 1 ? '启用' : role.status === 0 ? '停用' : '未知' }}</StatusBadge
               ></UiTableCell
             >
-            <UiTableCell class="hidden text-right font-mono tabular-nums md:table-cell">{{
+            <UiTableCell class="hidden px-3 text-right font-mono tabular-nums md:table-cell">{{
               role.permissions.length
             }}</UiTableCell
             ><UiTableCell
-              class="hidden max-w-56 whitespace-normal break-words text-muted-foreground lg:table-cell"
-              >{{ role.remark || '—' }}</UiTableCell
+              class="hidden px-3 text-muted-foreground lg:table-cell"
+              ><span class="block max-w-56 truncate" :title="role.remark || '—'">{{ role.remark || '—' }}</span></UiTableCell
             >
             <UiTableCell
-              class="sticky right-0 z-10 w-44 min-w-44 bg-card group-hover/row:bg-muted text-center shadow-[-4px_0_6px_-6px_var(--border)]"
+              class="sticky right-0 z-10 w-40 min-w-40 border-l-[0.5px] border-border/70 bg-inherit px-1 text-center"
               ><div class="flex justify-center gap-1">
                 <UiButton
                   variant="ghost"
                   size="sm"
+                  class="px-1.5 text-[13px]"
                   :aria-label="`菜单授权 ${role.roleName}`"
                   :aria-disabled="locked || (treeUnavailable && !awaitingRead.has(role.id))"
                   @click="show($event, 'grant', role)"
@@ -530,6 +547,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 ><UiButton
                   variant="ghost"
                   size="sm"
+                  class="px-1.5 text-[13px]"
                   :aria-label="`编辑${role.roleName}`"
                   :aria-disabled="locked || awaitingRead.has(role.id)"
                   @click="show($event, 'edit', role)"
@@ -537,9 +555,10 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 ><UiButton
                   variant="ghost"
                   size="sm"
-                  class="text-destructive hover:text-destructive"
+                  :class="canDeleteRole(role) ? 'px-1.5 text-[13px] text-destructive hover:text-destructive' : 'px-1.5 text-[13px]'"
                   :aria-label="`删除${role.roleName}`"
-                  :aria-disabled="locked || awaitingRead.has(role.id) || role.id === actorId || isDefaultRole(role)"
+                  :aria-disabled="!canDeleteRole(role)"
+                  :title="deleteRoleReason(role)"
                   @click="confirmDelete($event, role)"
                   >删除</UiButton
                 >
@@ -550,7 +569,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       </UiTable>
       <div
         v-if="!failed"
-        class="flex flex-wrap items-center justify-between gap-4 border-t-[0.5px] border-border/70 p-4"
+        class="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-border/70 px-3 py-2"
       >
         <UiRadioGroup
           :model-value="String(size)"

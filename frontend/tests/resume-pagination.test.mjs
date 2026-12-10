@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { estimateResumePagination, resumePaginationSuggestions } from '../src/lib/resume-pagination.ts'
+import { resumePageContentHeightPx } from '../src/lib/resume-render.ts'
 import { resumeHtml } from '../src/lib/resumes.ts'
 
+const pageHeight = Math.floor(resumePageContentHeightPx)
+
 test('the A4 print area distinguishes content on either side of the one-page boundary', () => {
-  assert.equal(estimateResumePagination([{ height: 1000 }]).pages, 1)
-  assert.equal(estimateResumePagination([{ height: 990 }, { height: 12 }]).pages, 2)
+  assert.equal(estimateResumePagination([{ height: pageHeight }]).pages, 1)
+  assert.equal(estimateResumePagination([{ height: pageHeight - 10 }, { height: 12 }]).pages, 2)
 })
 
 test('a heading and its image move together and retain the full image height', () => {
@@ -15,7 +18,7 @@ test('a heading and its image move together and retain the full image height', (
     { height: 208 },
     { height: 769 },
   ]
-  assert.deepEqual(estimateResumePagination(blocks), { pages: 3, overflowLines: null })
+  assert.deepEqual(estimateResumePagination(blocks), { pages: 2, overflowLines: null })
 })
 
 test('a long table can break between rows and includes its header on continuation pages', () => {
@@ -23,16 +26,16 @@ test('a long table can break between rows and includes its header on continuatio
     { height: 120, keepWithNext: true },
     ...Array.from({ length: 8 }, () => ({ height: 300, repeatOnBreak: 120 })),
   ]
-  assert.equal(estimateResumePagination(blocks).pages, 4)
+  assert.equal(estimateResumePagination(blocks).pages, 3)
 })
 
 test('unusable measurements and oversized indivisible content leave the page count unconfirmed', () => {
   assert.equal(estimateResumePagination([{ height: NaN }]), null)
-  assert.equal(estimateResumePagination([{ height: 1002 }]), null)
+  assert.equal(estimateResumePagination([{ height: pageHeight + 1 }]), null)
 })
 
 test('the text-only estimate reports overflow in print line heights', () => {
-  const blocks = [{ height: 990 }, { height: 50, gapBefore: 8 }]
+  const blocks = [{ height: pageHeight - 1 }, { height: 50, gapBefore: 8 }]
   assert.deepEqual(estimateResumePagination(blocks, 22), { pages: 2, overflowLines: 3 })
   assert.deepEqual(estimateResumePagination(blocks), { pages: 2, overflowLines: null })
 })
@@ -41,9 +44,9 @@ test('compact HTML and print opt into 10pt without changing the resume content',
   const markdown = '# 姓名\n\n正文'
   const standard = resumeHtml('简历', markdown)
   const compact = resumeHtml('简历', markdown, undefined, { compact: true })
-  assert.match(compact, /\.resume-body\.resume-body-compact\s*\{[^}]*font-size:\s*10pt/)
+  assert.match(compact, /\.resume-doc\.resume-doc-compact\s*\{[^}]*font-size:\s*10pt/)
   assert.match(compact, /@page\s*\{\s*size:\s*A4;/)
-  assert.equal(compact.replace('class="resume-body resume-body-compact"', 'class="resume-body"'), standard)
+  assert.equal(compact.replace('class="resume-doc resume-doc-compact"', 'class="resume-doc"'), standard)
 })
 
 test('suggestions locate the actual oldest job, adjacent points and long summary in CRLF Markdown', () => {

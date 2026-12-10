@@ -10,7 +10,7 @@ import { ownsResumeAsset } from '@/api/resume/assets'
 import { useResumeImages } from '@/composables/useResumeImages'
 import { useSession } from '@/composables/useSession'
 import { registerDirtyDraft } from '@/composables/session-events'
-import { mutationResultUnknown } from '@/lib/rbac-mutations'
+import { mutationResultUnknown, restoreActionFocus } from '@/lib/rbac-mutations'
 import { resumeCopyContent, resumeCopySourceLabel, resumeCopyTitle, resumeCopyVerified } from '@/lib/resume-copy'
 import { resumePaginationSuggestions, type ResumePagination, type ResumePaginationSuggestion } from '@/lib/resume-pagination'
 import { resolveResumeThemeId, resumeThemes, type ResumeThemeId } from '@/lib/resume-theme'
@@ -81,6 +81,9 @@ const editorMode = ref<'form' | 'markdown'>('form')
 const assetsOpen = ref(false)
 const exportOpen = ref(false)
 const compact = ref(false)
+const splitPreview = ref(true)
+const previewOpen = ref(false)
+const mainHeading = ref<HTMLElement | null>(null)
 const themeId = ref<ResumeThemeId>('basic')
 const themeWrite = shallowRef<Promise<void>>()
 const themeError = ref('')
@@ -129,6 +132,7 @@ let leaveDecision: ((discard: boolean) => void) | null = null
 let draftInput: HTMLElement | null = null
 let returnToDraft = false
 let draftTimer: ReturnType<typeof setTimeout> | undefined
+let previewTrigger: HTMLElement | null = null
 
 function clearLocalDraft() {
   if (draftTimer !== undefined) {
@@ -238,6 +242,8 @@ watch(account, () => {
   conflictError.value = ''
   conflictPending.value = null
   assetsOpen.value = exportOpen.value = checkOpen.value = false
+  previewOpen.value = false
+  splitPreview.value = true
   ignoredQuality.value = []
   if (account.value) void load(true)
 }, { flush: 'sync' })
@@ -509,6 +515,11 @@ function openRestore() {
   restoreOpen.value = true
 }
 
+function openFullPreview(event: MouseEvent) {
+  previewTrigger = event.currentTarget as HTMLElement
+  previewOpen.value = true
+}
+
 async function restoreServerContent(stashFirst: boolean) {
   if (restorePending.value || pendingAction.value || localDraft.value) return
   const owner = session.capture()
@@ -771,6 +782,7 @@ watch(id, () => {
   conflictError.value = ''
   conflictPending.value = null
   savedAt.value = ''
+  previewOpen.value = false
   ignoredQuality.value = []
   void load(true)
 })
@@ -795,12 +807,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-5 pb-24 md:pb-0" aria-labelledby="resume-edit-title">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex min-w-0 flex-col gap-2">
-        <UiButton as-child variant="ghost" size="sm" class="self-start"><RouterLink to="/resumes"><RiArrowLeftLine data-icon="inline-start" />我的简历</RouterLink></UiButton>
-        <h1 id="resume-edit-title" class="break-words text-2xl font-semibold tracking-tight">{{ record?.title ?? '编辑简历' }}</h1>
-        <div v-if="record" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+  <section class="flex min-w-0 flex-col gap-3 pb-24 md:h-[calc(100dvh-var(--console-header-height)-4rem)] md:min-h-0 md:pb-0" aria-labelledby="resume-edit-title">
+    <header class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <UiButton as-child variant="ghost" size="sm" class="h-7 self-center px-1.5 text-xs"><RouterLink to="/resumes"><RiArrowLeftLine data-icon="inline-start" />我的简历</RouterLink></UiButton>
+        <h1 id="resume-edit-title" ref="mainHeading" tabindex="-1" class="min-w-0 break-words text-2xl font-semibold tracking-tight">{{ record?.title ?? '编辑简历' }}</h1>
+        <div v-if="record" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
           <span role="status">{{ workspaceStatus }}</span>
           <span v-if="draftUnavailable" role="status">本地草稿不可用</span>
           <span v-else-if="draftSavedAt" role="status">已自动暂存 {{ draftSavedAt }}</span>
@@ -823,6 +835,25 @@ onUnmounted(() => {
         </UiDropdownMenu>
       </div>
     </header>
+
+    <UiDialog v-model:open="previewOpen">
+      <UiDialogContent
+        class="flex h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-none p-4 sm:max-w-6xl sm:p-6"
+        @close-auto-focus="restoreActionFocus($event, previewTrigger, mainHeading)"
+      >
+        <UiDialogHeader class="shrink-0 pr-8">
+          <UiDialogTitle>全屏预览</UiDialogTitle>
+          <UiDialogDescription>按 A4 页面比例显示，滚动查看全部页面。按 Esc 关闭。</UiDialogDescription>
+        </UiDialogHeader>
+        <div role="region" aria-label="简历页面" tabindex="0"
+          class="min-h-0 flex-1 overflow-auto border bg-muted/40 p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:p-4">
+          <ResumePreview :content="markdown" :images="images" :compact="compact" :theme-id="themeId" />
+        </div>
+        <UiDialogFooter class="shrink-0">
+          <DialogClose as-child><UiButton variant="outline">关闭预览</UiButton></DialogClose>
+        </UiDialogFooter>
+      </UiDialogContent>
+    </UiDialog>
 
     <UiDialog v-model:open="checkOpen">
       <UiAlert v-if="loadError || writeError || headUnavailable" variant="destructive" role="alert">
@@ -975,9 +1006,9 @@ onUnmounted(() => {
         <UiButton size="sm" variant="outline" :aria-pressed="mode === 'edit'" @click="mode = 'edit'">编辑</UiButton>
         <UiButton size="sm" variant="outline" :aria-pressed="mode === 'preview'" @click="mode = 'preview'">预览</UiButton>
       </div>
-      <div class="grid min-w-0 gap-4 md:grid-cols-2">
-        <div class="min-w-0 border bg-card" :class="{ 'max-md:hidden': mode === 'preview' }">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+      <div class="grid min-w-0 flex-1 gap-4 md:min-h-0" :class="splitPreview ? 'md:grid-cols-2' : ''">
+        <div class="flex min-w-0 flex-col overflow-hidden border bg-card md:min-h-0" :class="{ 'max-md:hidden': mode === 'preview' }">
+          <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="font-medium">简历编辑</h2>
               <div class="flex gap-1" role="group" aria-label="编辑方式">
@@ -987,68 +1018,75 @@ onUnmounted(() => {
             </div>
             <span class="text-xs text-muted-foreground">{{ editorMode === 'form' ? '基本信息 · 教育 · 工作' : '纯文本 · UTF-8' }}</span>
           </div>
-          <ResumeForm v-if="editorMode === 'form'" v-model="markdown" :disabled="Boolean(pendingAction || localDraft)" />
-          <template v-else>
-            <fieldset :disabled="localDraft !== null" class="flex flex-wrap gap-1 border-b px-3 py-2" aria-label="Markdown 工具栏">
-              <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('## ', '', '小节标题')">标题</UiButton>
-              <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('**', '**', '加粗文字')">加粗</UiButton>
-              <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('- ', '', '列表项')">列表</UiButton>
-              <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('\n---\n')">分割线</UiButton>
-              <UiButton size="sm" variant="ghost" @click="assetsOpen = true">插入图片</UiButton>
-            </fieldset>
-            <UiField class="p-3">
-              <UiFieldLabel for="resume-markdown" class="sr-only">简历正文</UiFieldLabel>
-              <UiTextarea id="resume-markdown" v-model="markdown" class="min-h-[24rem] font-mono leading-relaxed" :readonly="Boolean(pendingAction || localDraft)" spellcheck="false" @focus="rememberDraftFocus" />
-            </UiField>
-          </template>
-          <div class="flex flex-col gap-3 border-t p-3">
-            <UiField>
-              <UiFieldLabel for="resume-message">修改说明（可选）</UiFieldLabel>
-              <UiInput id="resume-message" v-model="message" maxlength="160" placeholder="简单描述本次修改" :disabled="Boolean(pendingAction || localDraft)" @focus="rememberDraftFocus" />
-            </UiField>
-            <p class="flex flex-wrap gap-3 text-xs tabular-nums text-muted-foreground">
-              <span>{{ markdown.length }} 字符</span>
-              <span class="font-mono">当前版本 {{ shortCommit(record.headCommit) }}</span>
-            </p>
-          </div>
-          <UiCollapsible v-model:open="qualityOpen" class="border-t">
-            <UiCollapsibleTrigger as-child>
-              <UiButton variant="ghost" class="w-full justify-between rounded-none px-4 py-3">
-                <span class="font-medium">可补充项</span>
-                <span class="text-xs font-normal text-muted-foreground">
-                  {{ !quality.hasContent ? '等待填写' : qualityItems.length ? qualityItems.length + ' 条' : '暂无' }}
-                </span>
-              </UiButton>
-            </UiCollapsibleTrigger>
-            <UiCollapsibleContent>
-              <div class="flex flex-col gap-3 px-4 pb-4">
-                <p v-if="!quality.hasContent" class="text-sm text-muted-foreground">
-                  正文还是空的。填入内容后，这里会按章节给出可补充项；它不会阻止保存或导出。
-                </p>
-                <template v-else>
-                  <p v-if="!qualityItems.length" class="text-sm text-muted-foreground">暂时没有可补充项。</p>
-                  <ul v-else class="flex flex-col gap-3">
-                    <li v-for="item in qualityItems" :key="item.id" class="flex flex-col gap-1">
-                      <p class="text-sm">{{ item.message }}</p>
-                      <div class="flex flex-wrap gap-2">
-                        <UiButton type="button" size="sm" variant="outline" @click="locateQuality(item)">定位</UiButton>
-                        <UiButton type="button" size="sm" variant="ghost" @click="ignoreQuality(item.id)">忽略</UiButton>
-                      </div>
-                    </li>
-                  </ul>
-                  <p class="text-xs text-muted-foreground">
-                    字数口径：汉字 {{ quality.wordCount.han }} + 英文词 {{ quality.wordCount.words }} =
-                    {{ quality.wordCount.total }}，不计标点、Markdown 符号、代码与链接；标点 {{ quality.wordCount.punctuation }}。
+          <div class="min-h-0 flex-1 overflow-y-auto">
+            <ResumeForm v-if="editorMode === 'form'" v-model="markdown" :disabled="Boolean(pendingAction || localDraft)" />
+            <template v-else>
+              <fieldset :disabled="localDraft !== null" class="flex flex-wrap gap-1 border-b px-3 py-2" aria-label="Markdown 工具栏">
+                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('## ', '', '小节标题')">标题</UiButton>
+                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('**', '**', '加粗文字')">加粗</UiButton>
+                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('- ', '', '列表项')">列表</UiButton>
+                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('\n---\n')">分割线</UiButton>
+                <UiButton size="sm" variant="ghost" @click="assetsOpen = true">插入图片</UiButton>
+              </fieldset>
+              <UiField class="p-3">
+                <UiFieldLabel for="resume-markdown" class="sr-only">简历正文</UiFieldLabel>
+                <UiTextarea id="resume-markdown" v-model="markdown" class="min-h-[20rem] font-mono leading-relaxed" :readonly="Boolean(pendingAction || localDraft)" spellcheck="false" @focus="rememberDraftFocus" />
+              </UiField>
+            </template>
+            <div class="flex flex-col gap-3 border-t p-3">
+              <UiField>
+                <UiFieldLabel for="resume-message">修改说明（可选）</UiFieldLabel>
+                <UiInput id="resume-message" v-model="message" maxlength="160" placeholder="简单描述本次修改" :disabled="Boolean(pendingAction || localDraft)" @focus="rememberDraftFocus" />
+              </UiField>
+              <p class="flex flex-wrap gap-3 text-xs tabular-nums text-muted-foreground">
+                <span>{{ markdown.length }} 字符</span>
+                <span class="font-mono">当前版本 {{ shortCommit(record.headCommit) }}</span>
+              </p>
+            </div>
+            <UiCollapsible v-model:open="qualityOpen" class="border-t">
+              <UiCollapsibleTrigger as-child>
+                <UiButton variant="ghost" class="w-full justify-between rounded-none px-4 py-3">
+                  <span class="font-medium">可补充项</span>
+                  <span class="text-xs font-normal text-muted-foreground">
+                    {{ !quality.hasContent ? '等待填写' : qualityItems.length ? qualityItems.length + ' 条' : '暂无' }}
+                  </span>
+                </UiButton>
+              </UiCollapsibleTrigger>
+              <UiCollapsibleContent>
+                <div class="flex flex-col gap-3 px-4 pb-4">
+                  <p v-if="!quality.hasContent" class="text-sm text-muted-foreground">
+                    正文还是空的。填入内容后，这里会按章节给出可补充项；它不会阻止保存或导出。
                   </p>
-                </template>
-              </div>
-            </UiCollapsibleContent>
-          </UiCollapsible>
+                  <template v-else>
+                    <p v-if="!qualityItems.length" class="text-sm text-muted-foreground">暂时没有可补充项。</p>
+                    <ul v-else class="flex flex-col gap-3">
+                      <li v-for="item in qualityItems" :key="item.id" class="flex flex-col gap-1">
+                        <p class="text-sm">{{ item.message }}</p>
+                        <div class="flex flex-wrap gap-2">
+                          <UiButton type="button" size="sm" variant="outline" @click="locateQuality(item)">定位</UiButton>
+                          <UiButton type="button" size="sm" variant="ghost" @click="ignoreQuality(item.id)">忽略</UiButton>
+                        </div>
+                      </li>
+                    </ul>
+                    <p class="text-xs text-muted-foreground">
+                      字数口径：汉字 {{ quality.wordCount.han }} + 英文词 {{ quality.wordCount.words }} =
+                      {{ quality.wordCount.total }}，不计标点、Markdown 符号、代码与链接；标点 {{ quality.wordCount.punctuation }}。
+                    </p>
+                  </template>
+                </div>
+              </UiCollapsibleContent>
+            </UiCollapsible>
+          </div>
         </div>
-        <div class="min-w-0 border bg-muted/40" :class="{ 'max-md:hidden': mode === 'edit' }">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-4 py-3">
+        <div class="flex min-w-0 flex-col overflow-hidden border bg-muted/40 md:min-h-0" :class="{ 'max-md:hidden': mode === 'edit' }">
+          <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2">
             <h2 class="font-medium">实时预览</h2>
             <div class="flex flex-wrap items-center gap-2">
+              <div class="hidden gap-1 md:inline-flex" role="group" aria-label="工作区布局">
+                <UiButton type="button" size="sm" :variant="splitPreview ? 'ghost' : 'secondary'" :aria-pressed="!splitPreview" title="单栏预览，正文更大" @click="splitPreview = false">单栏</UiButton>
+                <UiButton type="button" size="sm" :variant="splitPreview ? 'secondary' : 'ghost'" :aria-pressed="splitPreview" title="编辑与预览并排" @click="splitPreview = true">并排</UiButton>
+              </div>
+              <UiButton type="button" size="sm" variant="outline" @click="openFullPreview($event)">全屏预览</UiButton>
               <div class="inline-flex gap-1" role="group" aria-label="简历主题">
                 <UiButton v-for="(theme, option) in resumeThemes" :key="option" type="button" size="sm"
                   :variant="themeId === option ? 'secondary' : 'ghost'" :aria-pressed="themeId === option"
@@ -1064,14 +1102,14 @@ onUnmounted(() => {
             </div>
             <p v-if="themeError" role="alert" class="w-full text-sm text-destructive">{{ themeError }}</p>
           </div>
-          <ul v-if="paginationSuggestions.length" aria-label="缩短简历的建议" class="flex flex-wrap gap-x-2 border-b bg-card px-3 py-1">
+          <ul v-if="paginationSuggestions.length" aria-label="缩短简历的建议" class="flex shrink-0 flex-wrap gap-x-2 border-b bg-card px-3 py-1">
             <li v-for="suggestion in paginationSuggestions" :key="suggestion.kind">
               <UiButton type="button" size="sm" variant="link" @click="locateResumeRange(suggestion)">
                 {{ paginationSuggestionLabels[suggestion.kind] }}
               </UiButton>
             </li>
           </ul>
-          <div class="p-3 sm:p-5">
+          <div class="min-h-0 flex-1 overflow-auto">
             <ResumePreview :content="markdown" :images="images" :compact="compact" :theme-id="themeId" estimate-pages @pagination="pagination = $event" />
           </div>
         </div>

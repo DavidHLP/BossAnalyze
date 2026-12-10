@@ -35,7 +35,7 @@ const emit = defineEmits<{ toggle: [id: number, checked: boolean]; expand: [id: 
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="min-w-0 break-all text-sm font-medium">{{ node.title }}</span>
             <StatusBadge v-if="node.type === 'F'">操作</StatusBadge>
-            <StatusBadge v-if="node.status === 0" tone="warning">停用</StatusBadge>
+            <StatusBadge v-if="node.status === 0" tone="neutral">停用</StatusBadge>
           </div>
           <p v-if="node.permission" class="mt-0.5 break-all font-mono text-xs text-muted-foreground">
             {{ node.permission }}

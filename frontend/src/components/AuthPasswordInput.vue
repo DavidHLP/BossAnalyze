@@ -41,7 +41,7 @@ async function toggle() {
       type="button"
       variant="ghost"
       size="icon"
-      class="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground aria-disabled:opacity-50"
+      class="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
       :aria-label="`${visible ? '隐藏' : '显示'}${label ?? '密码'}`"
       :aria-controls="id"
       :disabled="disabled"

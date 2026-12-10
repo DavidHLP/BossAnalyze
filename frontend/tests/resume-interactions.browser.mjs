@@ -73,6 +73,10 @@ test('resume themes roll back on failure and match the saved preview, HTML and p
   const themes = page.getByRole('group', { name: '简历主题' })
   const modern = themes.getByRole('button', { name: '现代' })
   const basic = themes.getByRole('button', { name: '简洁' })
+  assert.ok(Math.abs(parseFloat(await preview.locator('.resume-name').evaluate(element =>
+    getComputedStyle(element).fontSize)) - 20 * 96 / 72) < 0.02)
+  assert.ok(Math.abs(parseFloat(await preview.locator('.resume-section').evaluate(element =>
+    getComputedStyle(element).paddingBottom)) - 96 / 25.4) < 0.02)
   const fail = Promise.withResolvers()
   let savedTheme
   let requests = 0
@@ -113,20 +117,21 @@ test('resume themes roll back on failure and match the saved preview, HTML and p
   assert.equal(await modern.getAttribute('aria-pressed'), 'true')
 
   const layout = article => article.evaluate(element => {
-    const body = getComputedStyle(element)
-    const title = getComputedStyle(element.querySelector('h1'))
-    const section = getComputedStyle(element.querySelector('h2'))
+    const doc = element.querySelector('.resume-doc') ?? element
+    const body = getComputedStyle(doc)
+    const title = getComputedStyle(doc.querySelector('.resume-name'))
+    const section = getComputedStyle(doc.querySelector('.resume-section'))
     return {
       width: Math.round(parseFloat(body.width)), bodySize: body.fontSize, bodyLineHeight: body.lineHeight,
       titleSize: title.fontSize, titleWeight: title.fontWeight,
       headingColor: title.color, sectionTop: section.marginTop, sectionRule: section.borderBottomColor,
       sectionRuleWidth: Math.round(parseFloat(section.borderBottomWidth)),
-      linkColor: getComputedStyle(element.querySelector('a')).color,
+      linkColor: getComputedStyle(doc.querySelector('a')).color,
     }
   })
   const expected = await layout(preview)
-  assert.equal(expected.width, 673)
-  assert.equal(Math.round(parseFloat(expected.bodySize)), 15)
+  assert.equal(expected.width, 711)
+  assert.equal(Math.round(parseFloat(expected.bodySize)), 14)
   assert.equal(expected.titleWeight, '700')
   assert.equal(expected.headingColor, 'rgb(25, 79, 107)')
   assert.equal(expected.sectionRuleWidth, 1)
@@ -146,23 +151,176 @@ test('resume themes roll back on failure and match the saved preview, HTML and p
       for (const node of nodes) {
         if (node instanceof HTMLIFrameElement && node.title === '简历打印视图') {
           window.resumePrintHtml = node.srcdoc
+          node.addEventListener('load', () => {
+            const view = node.contentWindow
+            view.print = () => {
+              window.resumePrintInvoked = true
+              view.dispatchEvent(new view.Event('afterprint'))
+            }
+          }, { capture: true, once: true })
         }
       }
       append(...nodes)
     }
   })
   await dialog.getByRole('button', { name: '打印 / 另存为 PDF' }).click()
+  await page.waitForFunction(() => window.resumePrintInvoked === true)
   const printHtml = await page.evaluate(() => window.resumePrintHtml)
   assert.equal(printHtml, html)
   await exportPage.setContent(printHtml)
+  // Print drops the page padding and leaves the A4 margins to @page; match that content width.
+  await exportPage.setViewportSize({ width: 711, height: 1123 })
   await exportPage.emulateMedia({ media: 'print' })
   assert.deepEqual(await layout(exportPage.locator('article')), expected)
 
-  await page.keyboard.press('Escape')
+  await dialog.getByRole('button', { name: '关闭' }).click()
   await page.getByRole('link', { name: '版本历史' }).click()
   await page.getByRole('button', { name: '测试版本' }).click()
   await preview.waitFor()
   assert.equal(await preview.getAttribute('data-resume-theme'), 'modern')
+})
+
+test('dark-mode A4 preview keeps dates and long tags inside the page and estimates chip-heavy resumes', async t => {
+  const content = [
+    '# 示例求职者',
+    '// Agent / AI 应用工程师',
+    '城市: 测试城市 · 示例区',
+    '电话: 00000000000',
+    '邮箱: resume-fixture@example.invalid',
+    'GitHub: example-resume-fixture',
+    '## 项目经历',
+    '### 智能体平台',
+    '// 2025.10 - 至今',
+    '技术栈: Python、TypeScript',
+    '负责多智能体编排与评测，链接 https://example.invalid/' + 'x'.repeat(160),
+    '### 附加项目',
+    '// ' + 'longtag'.repeat(60),
+  ].join('\n')
+  const { page, body } = await editor(t, { content, colorScheme: 'dark' })
+  const preview = page.getByRole('article', { name: '简历预览' })
+  await preview.waitFor()
+
+  const sheet = await preview.evaluate(element => {
+    const paper = element.querySelector('.resume-page')
+    return {
+      background: getComputedStyle(paper).backgroundColor,
+      color: getComputedStyle(paper.querySelector('.resume-doc')).color,
+    }
+  })
+  assert.equal(sheet.background, 'rgb(255, 255, 255)')
+  assert.equal(sheet.color, 'rgb(22, 22, 22)')
+
+  const entry = preview.locator('.resume-entry:has(.resume-entry-date)').first()
+  await entry.waitFor()
+  assert.equal(await preview.getByRole('heading', { level: 3, name: /智能体平台/ }).count(), 1)
+  assert.match(await preview.locator('.resume-chips').textContent(), /Python\s+TypeScript/)
+  const aligned = await entry.evaluate(element => {
+    const row = element.getBoundingClientRect()
+    const title = element.querySelector('.resume-entry-title').getBoundingClientRect()
+    const date = element.querySelector('.resume-entry-date').getBoundingClientRect()
+    return {
+      titleLeft: Math.round(title.left - row.left),
+      rightGap: Math.round(row.right - date.right),
+      sameLine: Math.abs(title.top - date.top) <= 2,
+      text: element.querySelector('.resume-entry-date').textContent.trim(),
+    }
+  })
+  assert.equal(aligned.text, '2025.10 - 至今')
+  assert.equal(aligned.titleLeft, 0)
+  assert.ok(aligned.rightGap <= 1, 'the date sits at the right content edge')
+  assert.equal(aligned.sameLine, true)
+
+  const frame = await preview.evaluate(element => {
+    const paper = element.querySelector('.resume-page')
+    const doc = paper.querySelector('.resume-doc')
+    const paperRect = paper.getBoundingClientRect()
+    const docRect = doc.getBoundingClientRect()
+    return {
+      docOverflow: doc.scrollWidth - doc.clientWidth,
+      paperOverflow: paper.scrollWidth - paper.clientWidth,
+      insideLeft: docRect.left >= paperRect.left - 1,
+      insideRight: docRect.right <= paperRect.right + 1,
+      verticalFit: doc.scrollHeight <= doc.clientHeight + 1,
+    }
+  })
+  if (!frame.verticalFit) {
+    assert.ok(frame.docOverflow <= 1 && frame.paperOverflow <= 1 && frame.insideLeft && frame.insideRight,
+      'vertically overflowing content still stays inside the page frame')
+  }
+  assert.ok(frame.docOverflow <= 1, 'document content never bleeds sideways')
+  assert.ok(frame.paperOverflow <= 1, 'the paper itself never scrolls sideways')
+  assert.equal(frame.insideLeft && frame.insideRight, true)
+  await shot(page, 'resume-semantic-dark')
+
+  await body.fill(content + '\n' + '普通正文\n'.repeat(58))
+  const status = page.getByRole('status').filter({ hasText: /^约 2 页(?:\s|$)/ })
+  await status.waitFor()
+  const estimated = Number(/约 (\d+) 页/.exec(await status.innerText())[1])
+  const sheets = preview.locator('.resume-page')
+  await sheets.nth(estimated - 1).waitFor()
+  assert.equal(await sheets.count(), estimated)
+  const sizes = await sheets.evaluateAll(pages => pages.map(paper => {
+    const rect = paper.getBoundingClientRect()
+    return rect.height / rect.width
+  }))
+  assert.ok(sizes.every(ratio => Math.abs(ratio - 297 / 210) < 0.01), 'every sheet is a full A4 page')
+
+  await body.fill(content + '\n' + '普通正文\n'.repeat(58) + '\n![照片](asset:missing.png)')
+  await page.getByRole('status').filter({ hasText: '页数待确认' }).waitFor()
+  await sheets.nth(1).getByText('照片 · 图片无法加载', { exact: true }).waitFor()
+  assert.equal(await sheets.count(), 2)
+})
+
+test('closing the full-screen resume keeps the inline A4 styles', async t => {
+  const { page, body } = await editor(t, { content: '# A4 样例\n\n初始正文' })
+  const preview = page.getByRole('article', { name: '简历预览' })
+  const sheet = preview.locator('.resume-page').first()
+  async function assertA4(paper) {
+    const styles = await paper.evaluate(element => {
+      const style = getComputedStyle(element)
+      return {
+        width: parseFloat(style.width),
+        minHeight: parseFloat(style.minHeight),
+        background: style.backgroundColor,
+        fontSize: getComputedStyle(element.querySelector('.resume-doc')).fontSize,
+      }
+    })
+    assert.ok(Math.abs(styles.width - 210 * 96 / 25.4) < 1, 'paper width remains 210mm')
+    assert.ok(Math.abs(styles.minHeight - 297 * 96 / 25.4) < 1, 'paper minimum height remains 297mm')
+    assert.equal(styles.background, 'rgb(255, 255, 255)')
+    assert.equal(styles.fontSize, '14px')
+  }
+  await assertA4(sheet)
+
+  await page.getByRole('button', { name: '全屏预览', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '全屏预览' })
+  const fullScreenSheet = page.locator('[role="dialog"] .resume-preview .resume-page').first()
+  await assertA4(fullScreenSheet)
+  await dialog.getByRole('button', { name: '关闭预览', exact: true }).click()
+  await fullScreenSheet.waitFor({ state: 'detached' })
+  await assertA4(sheet)
+
+  await body.fill('# A4 样例\n\n更新后的正文')
+  await preview.getByText('更新后的正文', { exact: true }).waitFor()
+  await assertA4(sheet)
+})
+
+test('split tables preserve the measured column widths on every sheet', async t => {
+  const content = '正文段落。\n\n'.repeat(31) + '| 甲 | 乙 |\n| --- | --- |\n' +
+    ('| 短 | ' + '较长的数据'.repeat(28) + ' |\n').repeat(5) +
+    ('| ' + '左侧较长的数据'.repeat(65) + ' | 短 |\n').repeat(9)
+  const { page } = await editor(t, { content })
+  const measurement = page.locator('.resume-measure table')
+  const tables = page.getByRole('article', { name: '简历预览' }).locator('table')
+  await tables.nth(1).waitFor()
+  const columnWidths = table => Array.from(table.querySelectorAll('thead th'), cell => parseFloat(getComputedStyle(cell).width))
+  const expected = await measurement.evaluate(columnWidths)
+  for (const table of await tables.all()) {
+    const actual = await table.evaluate(columnWidths)
+    assert.equal(actual.length, expected.length)
+    assert.ok(actual.every((width, index) => Math.abs(width - expected[index]) < 1))
+  }
+  assert.equal(await tables.locator('tbody tr').count(), 14)
 })
 
 test('a rejected LaTeX download locates the formula in the mobile Markdown editor', async t => {
@@ -243,7 +401,7 @@ test('finishing a stash clears diagnostics and cancels HTML for the replaced dra
   const downloaded = page.waitForEvent('download')
   await html.click()
   const exported = await readFile(await (await downloaded).path(), 'utf8')
-  assert.ok(exported.includes(`<h1>${resume.content.slice(2)}</h1>`))
+  assert.ok(exported.includes(`<h1 class="resume-name">${resume.content.slice(2)}</h1>`))
   assert.ok(!exported.includes('$x%$'))
 })
 

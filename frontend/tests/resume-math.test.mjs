@@ -11,7 +11,7 @@ test('preview headings accept 0-3 leading spaces and clamp levels 4-6 to the sma
   ])
   assert.deepEqual(resumePreview('    # 四个空格仍是正文')[0], { kind: 'text', inline: [{ kind: 'text', text: '    # 四个空格仍是正文' }] })
   const html = resumeHtml('简历', '#### 四级')
-  assert.match(html, /<h3>四级<\/h3>/)
+  assert.match(html, /<h3 class="resume-entry"><span class="resume-entry-title">四级<\/span><\/h3>/)
   assert.doesNotMatch(html, /####/)
 })
 
@@ -203,7 +203,7 @@ test('standalone HTML synchronously inserts MathML for Markdown and pre-parsed b
       return displayMode ? display : inline
     })
     assert.deepEqual(formulas, [['x_1', false], ['E=mc^2', true]])
-    assert.ok(html.includes(`<h1>公式 <span class="resume-math-inline">${inline}</span></h1>`))
+    assert.ok(html.includes(`<h1 class="resume-name">公式 <span class="resume-math-inline">${inline}</span></h1>`))
     assert.ok(html.includes(`<div class="resume-math-block">${display}</div>`))
     assertOfflineHtml(html)
   }

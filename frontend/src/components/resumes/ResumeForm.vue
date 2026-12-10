@@ -76,7 +76,8 @@ const SECTION_NAMES: Record<ResumeFormSection, string> = {
           </UiField>
           <UiField>
             <UiFieldLabel for="resume-form-email">邮箱</UiFieldLabel>
-            <UiInput id="resume-form-email" v-model="values.basics.email" type="email" maxlength="120" placeholder="name@example.com" @update:model-value="commit" />
+            <UiInput id="resume-form-email" v-model="values.basics.email" type="email" maxlength="120" :disabled="doc.readonlyEmail" :aria-describedby="doc.readonlyEmail ? 'resume-form-email-format' : undefined" placeholder="name@example.com" @update:model-value="commit" />
+            <p v-if="doc.readonlyEmail" id="resume-form-email-format" class="text-xs text-muted-foreground">此邮箱格式请在高级 Markdown 中编辑。</p>
           </UiField>
           <UiField>
             <UiFieldLabel for="resume-form-city">城市</UiFieldLabel>

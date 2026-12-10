@@ -7,7 +7,7 @@ import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { withSessionOwner } from '@/lib/session'
 import { mutationResultUnknown, sessionChangedMessage, unknownWriteMessage } from '@/lib/rbac-mutations'
 import { addUser, updateUser } from '@/api/user/user'
-import { roleAssignmentError, userDraft, userErrors, userPayload, userSaveError, userSaveValidationRejected, userWriteSucceeded } from '@/lib/users'
+import { roleAssignmentError, userDraft, userErrors, userPayload, userSaveError, userSaveValidationRejected, userTime, userWriteSucceeded } from '@/lib/users'
 import type { ManagedUser, UserRole } from '@/lib/users'
 import { useSession } from '@/composables/useSession'
 import { registerDirtyDraft } from '@/composables/session-events'
@@ -280,8 +280,8 @@ async function save() {
               { label: '用户 ID', value: user.id, mono: true },
               { label: '角色', value: user.roleName || (user.roleId ? `角色 #${user.roleId}` : '未分配') },
               { label: '状态' },
-              { label: '创建日期', value: user.createTime, mono: true },
-              { label: '最近登录', value: user.lastLogin, mono: true },
+              { label: '创建日期', value: userTime(user.createTime) },
+              { label: '最近登录', value: userTime(user.lastLogin) },
               { label: '最近登录 IP', value: user.lastLoginIp, mono: true },
               { label: '地址', value: user.address },
               { label: '个人简介', value: user.introduction },
@@ -291,13 +291,13 @@ async function save() {
           >
             <dt class="text-xs text-muted-foreground">{{ item.label }}</dt>
             <dd v-if="item.label === '状态'">
-              <StatusBadge :tone="user.status === 1 ? 'success' : user.status === 0 ? 'warning' : 'neutral'">
+              <StatusBadge :tone="user.status === 1 ? 'success' : 'neutral'">
                 {{ user.status === 1 ? '启用' : user.status === 0 ? '停用' : '未知' }}
               </StatusBadge>
             </dd>
             <dd v-else-if="item.label === '角色'" class="break-words font-medium">
               {{ item.value }}
-              <StatusBadge v-if="originalRole?.status === 0" tone="warning">停用</StatusBadge>
+              <StatusBadge v-if="originalRole?.status === 0" tone="neutral">停用</StatusBadge>
             </dd>
             <dd v-else class="break-words whitespace-pre-wrap font-medium"
               :class="{ 'font-mono tabular-nums': 'mono' in item && item.mono }">{{ item.value || '—' }}</dd>

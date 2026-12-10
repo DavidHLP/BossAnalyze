@@ -6,7 +6,7 @@ import { HugeiconsIcon } from '@hugeicons/vue'
 import { Add01Icon, ArrowRight01Icon, RefreshIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import { getUserManageInfo } from '@/api/user/user'
 import { getRoleList } from '@/api/role/role'
-import { userPage, userPageNumber, userRoles } from '@/lib/users'
+import { userPage, userPageNumber, userRoles, userTime } from '@/lib/users'
 import type { ManagedUser, UserRole } from '@/lib/users'
 import { checkReadAccess, listPage, listSize, listStatus, permissionDenied, restoreActionFocus, sessionChangedMessage, unknownWriteMessage } from '@/lib/rbac-mutations'
 import { withSessionOwner } from '@/lib/session'
@@ -223,6 +223,7 @@ function changeSize(value: unknown) {
 function isCurrentUser(user: ManagedUser) {
   return Boolean(user.email && user.email === session.state.value.user?.email)
 }
+
 function openEditor(event: Event, mode: 'view' | 'create' | 'edit', user: ManagedUser | null = null) {
   if (mode !== 'view' && editingUnavailable.value) return
   if (!editorOpen.value) sheetTrigger = event.currentTarget as HTMLElement
@@ -269,16 +270,16 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-6" aria-labelledby="users-title">
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <div class="space-y-1">
-        <h1 id="users-title" class="text-2xl font-semibold tracking-tight sm:text-3xl">用户管理</h1>
-        <p class="text-sm text-muted-foreground">管理账号、角色与访问状态。</p>
+  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="users-title">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 id="users-title" class="text-2xl font-semibold tracking-tight">用户管理</h1>
+        <p class="text-xs text-muted-foreground">管理账号、角色与访问状态。</p>
       </div>
-      <UiButton :disabled="editingUnavailable" @click="openEditor($event, 'create')"
+      <UiButton size="sm" :disabled="editingUnavailable" @click="openEditor($event, 'create')"
         ><HugeiconsIcon
           :icon="Add01Icon"
-          class="size-4"
+          class="size-3.5"
           data-icon="inline-start"
           aria-hidden="true"
         />新增用户</UiButton
@@ -310,15 +311,16 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
     </UiAlert>
 
     <form
-      class="flex min-w-0 flex-wrap items-end gap-2 sm:gap-x-6 sm:gap-y-4 sm:rounded-lg sm:border sm:border-border sm:bg-card sm:p-4"
+      class="flex min-w-0 flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2.5"
       aria-label="用户筛选"
       @submit.prevent="search"
     >
-      <UiField class="min-w-0 flex-1 sm:w-56 sm:flex-none"
-        ><UiFieldLabel for="users-search" class="sr-only sm:not-sr-only">姓名</UiFieldLabel
+      <UiField class="min-w-0 flex-1 gap-1 sm:w-56 sm:flex-none"
+        ><UiFieldLabel for="users-search" class="text-xs sr-only sm:not-sr-only">姓名</UiFieldLabel
         ><UiInput
           id="users-search"
           v-model="filters.name"
+          class="h-8"
           placeholder="按姓名搜索"
           :disabled="pending"
           maxlength="50"
@@ -328,6 +330,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         id="users-filter-toggle"
         type="button"
         variant="outline"
+        size="sm"
         :aria-expanded="filtersExpanded"
         aria-controls="users-extra-filters"
         @click="filtersExpanded = !filtersExpanded"
@@ -335,10 +338,10 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       <div
         v-show="!mobile || filtersExpanded"
         id="users-extra-filters"
-        class="flex w-full flex-wrap items-end gap-4 rounded-lg border border-border bg-card p-3 sm:contents"
+        class="flex w-full flex-wrap items-end gap-2 sm:contents"
       >
-        <UiField class="min-w-0 w-full sm:max-w-md sm:min-w-48 sm:w-auto"
-          ><UiFieldLabel as="span">角色</UiFieldLabel
+        <UiField class="min-w-0 w-full gap-1 sm:w-52 sm:flex-none [&_[data-slot=input-group]]:h-8"
+          ><UiFieldLabel as="span" class="text-xs">角色</UiFieldLabel
           ><RolePicker
             v-model="filters.roleId"
             :roles="roles"
@@ -346,12 +349,12 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             allow-all
             :disabled="pending || rolesUnavailable"
         /></UiField>
-        <UiField class="w-full sm:w-auto"
-          ><UiFieldLabel as="span">状态</UiFieldLabel
+        <UiField class="w-full gap-1 sm:w-auto"
+          ><UiFieldLabel as="span" class="text-xs">状态</UiFieldLabel
           ><UiRadioGroup
             v-model="filters.status"
             aria-label="筛选状态"
-            class="flex min-h-8 flex-wrap gap-4"
+            class="flex min-h-8 flex-wrap gap-3"
             :disabled="pending"
             ><label
               v-for="option in [
@@ -360,20 +363,20 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 { value: '0', label: '停用' },
               ]"
               :key="option.value"
-              class="flex cursor-pointer items-center gap-2 text-sm"
+              class="flex cursor-pointer items-center gap-1.5 text-xs"
               ><UiRadioGroupItem :value="option.value" />{{ option.label }}</label
             ></UiRadioGroup
           ></UiField
         >
         <div class="flex gap-2">
-          <UiButton type="submit" variant="secondary" :aria-disabled="pending || sessionChanged"
+          <UiButton type="submit" variant="outline" size="sm" :aria-disabled="pending || sessionChanged"
             ><HugeiconsIcon
               :icon="Search01Icon"
-              class="size-4"
+              class="size-3.5"
               data-icon="inline-start"
               aria-hidden="true"
             />查询</UiButton
-          ><UiButton variant="outline" type="button" :disabled="pending" @click="reset"
+          ><UiButton variant="outline" type="button" size="sm" :disabled="pending" @click="reset"
             >重置</UiButton
           >
         </div>
@@ -381,7 +384,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
     </form>
 
     <div class="min-w-0 rounded-lg border border-border bg-card" :aria-busy="pending">
-      <div class="flex items-center justify-between gap-3 border-b-[0.5px] border-border/70 p-4">
+      <div class="flex items-center justify-between gap-3 border-b-[0.5px] border-border/70 px-3 py-2">
         <h2 ref="listTitle" tabindex="-1" class="text-sm font-medium">
           用户列表
           <span class="ml-2 font-normal text-muted-foreground">
@@ -390,13 +393,13 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             <template v-else>共 <span class="font-mono tabular-nums">{{ number.format(total) }}</span> 位用户</template>
           </span>
         </h2>
-        <UiButton variant="ghost" size="sm" :aria-disabled="pending || sessionChanged" @click="refreshUsers"
+        <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending || sessionChanged" :aria-busy="pending" aria-label="刷新用户列表" title="刷新用户列表" @click="refreshUsers"
           ><HugeiconsIcon
             :icon="RefreshIcon"
             class="size-4"
             :class="{ 'motion-safe:animate-spin': pending }"
             aria-hidden="true"
-          />{{ pending ? '读取中…' : '刷新' }}</UiButton
+          /></UiButton
         >
       </div>
       <div
@@ -451,7 +454,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           <button
             type="button"
             aria-haspopup="dialog"
-            class="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            class="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             @click="openEditor($event, 'view', user)"
           >
             <UiAvatar class="size-8 shrink-0">
@@ -463,77 +466,82 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             </span>
             <StatusBadge
               class="shrink-0"
-              :tone="user.status === 1 ? 'success' : user.status === 0 ? 'warning' : 'neutral'"
+              :tone="user.status === 1 ? 'success' : 'neutral'"
             >{{ user.status === 1 ? '启用' : user.status === 0 ? '停用' : '未知' }}</StatusBadge>
             <HugeiconsIcon :icon="ArrowRight01Icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         </li>
       </ul>
-      <UiTable v-else>
+      <UiTable v-else class="text-[13px]">
         <UiTableCaption class="sr-only">用户账户、角色、状态与操作</UiTableCaption>
         <UiTableHeader
           ><UiTableRow class="border-b-[0.5px]"
-            ><UiTableHead class="px-4">用户</UiTableHead
-            ><UiTableHead class="hidden md:table-cell">角色</UiTableHead
-            ><UiTableHead class="text-center">状态</UiTableHead
-            ><UiTableHead class="hidden text-right xl:table-cell">创建日期</UiTableHead
+            ><UiTableHead class="h-8 px-3 text-xs">用户</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-xs md:table-cell">角色</UiTableHead
+            ><UiTableHead class="h-8 px-3 text-center text-xs">状态</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-right text-xs xl:table-cell">创建日期</UiTableHead
             ><UiTableHead
-              class="sticky right-0 z-10 w-32 min-w-32 bg-card text-center shadow-[-4px_0_6px_-6px_var(--border)]"
+              class="sticky right-0 z-10 h-8 w-28 min-w-28 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
               >操作</UiTableHead
             ></UiTableRow
           ></UiTableHeader
         >
         <UiTableBody
-          ><UiTableRow v-for="user in users" :key="user.id" class="border-b-[0.5px] hover:bg-muted">
-            <UiTableCell class="min-w-40 whitespace-normal px-4"
-              ><div class="flex items-center gap-3">
-                <UiAvatar class="hidden size-8 shrink-0 sm:flex"
+          ><UiTableRow v-for="user in users" :key="user.id" class="border-b-[0.5px] bg-card [&>td]:py-1.5">
+            <UiTableCell class="min-w-0 px-3"
+              ><div class="flex min-w-0 items-center gap-2.5">
+                <UiAvatar class="hidden size-7 shrink-0 sm:flex"
                   ><UiAvatarFallback>{{ user.name.slice(0, 1) || '?' }}</UiAvatarFallback></UiAvatar
                 >
-                <div class="min-w-0">
-                  <UiButton
-                    variant="ghost"
-                    class="h-auto max-w-48 justify-start whitespace-normal break-words p-0 text-left font-medium hover:bg-transparent hover:text-accent-data-foreground hover:underline underline-offset-4"
-                    @click="openEditor($event, 'view', user)"
-                    >{{ user.name || '未命名用户' }}</UiButton
-                  >
-                  <p class="mt-1 max-w-56 break-all text-xs text-muted-foreground">
+                <div class="min-w-0 flex-1">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <UiButton
+                      variant="link"
+                      class="h-5 min-w-0 justify-start truncate p-0 text-left text-[13px] font-medium leading-5"
+                      :title="user.name || '未命名用户'"
+                      @click="openEditor($event, 'view', user)"
+                      >{{ user.name || '未命名用户' }}</UiButton
+                    >
+                    <span
+                      v-if="isCurrentUser(user)"
+                      :id="`self-user-${user.id}`"
+                      class="shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+                      title="当前账号 · 无法自删"
+                    >当前账号 · 无法自删</span>
+                  </div>
+                  <p class="truncate text-xs leading-4 text-muted-foreground" :title="user.email || '未填写邮箱'">
                     {{ user.email || '未填写邮箱' }}
                   </p>
-                  <p class="mt-1 text-xs text-muted-foreground md:hidden">
+                  <p class="text-xs leading-4 text-muted-foreground md:hidden">
                     {{ user.roleName || '未分配角色' }}
                   </p>
-                  <StatusBadge v-if="isCurrentUser(user)" :id="`self-user-${user.id}`" class="mt-1">
-                    当前账号 · 无法自删
-                  </StatusBadge>
                 </div>
               </div></UiTableCell
             >
-            <UiTableCell class="hidden max-w-48 whitespace-normal break-words md:table-cell">{{
-              user.roleName || (user.roleId ? `角色 #${user.roleId}` : '未分配')
-            }}</UiTableCell>
-            <UiTableCell class="text-center"
+            <UiTableCell class="hidden px-3 md:table-cell"
+              ><span
+                class="block max-w-48 truncate"
+                :title="user.roleName || (user.roleId ? `角色 #${user.roleId}` : '未分配')"
+                >{{ user.roleName || (user.roleId ? `角色 #${user.roleId}` : '未分配') }}</span
+              ></UiTableCell
+            >
+            <UiTableCell class="px-3 text-center"
               ><StatusBadge
-                :tone="user.status === 1 ? 'success' : user.status === 0 ? 'warning' : 'neutral'"
+                :tone="user.status === 1 ? 'success' : 'neutral'"
                 >{{ user.status === 1 ? '启用' : user.status === 0 ? '停用' : '未知' }}</StatusBadge
               ></UiTableCell
             >
             <UiTableCell
-              class="hidden text-right font-mono tabular-nums text-muted-foreground xl:table-cell"
-              >{{ user.createTime || '—' }}</UiTableCell
+              class="hidden px-3 text-right font-mono tabular-nums text-muted-foreground xl:table-cell"
+              ><time v-if="user.createTime" :datetime="user.createTime">{{ userTime(user.createTime) }}</time><template v-else>—</template></UiTableCell
             >
             <UiTableCell
-              class="sticky right-0 z-10 w-32 min-w-32 bg-card group-hover/row:bg-muted text-center shadow-[-4px_0_6px_-6px_var(--border)]"
+              class="sticky right-0 z-10 w-28 min-w-28 border-l-[0.5px] border-border/70 bg-inherit px-1 text-center"
               ><div class="flex justify-center gap-1">
                 <UiButton
                   variant="ghost"
                   size="sm"
-                  :aria-label="`查看${user.name || user.id}`"
-                  @click="openEditor($event, 'view', user)"
-                  >查看</UiButton
-                ><UiButton
-                  variant="ghost"
-                  size="sm"
+                  class="px-2"
                   :aria-label="`编辑${user.name || user.id}`"
                   :aria-disabled="editingUnavailable"
                   @click="openEditor($event, 'edit', user)"
@@ -542,7 +550,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                   <UiButton
                     variant="ghost"
                     size="sm"
-                    class="text-destructive hover:text-destructive aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
+                    :class="canDelete(user) ? 'px-2 text-destructive hover:text-destructive' : 'px-2 aria-disabled:cursor-not-allowed'"
                     :aria-label="`删除${user.name || user.id}`"
                     :aria-describedby="isCurrentUser(user) ? `self-user-${user.id}` : undefined"
                     :aria-disabled="!canDelete(user)"
@@ -557,7 +565,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       </UiTable>
       <div
         v-if="!failed"
-        class="flex flex-wrap items-center justify-between gap-4 border-t-[0.5px] border-border/70 p-4"
+        class="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-border/70 px-3 py-2"
       >
         <UiRadioGroup
           :model-value="String(size)"

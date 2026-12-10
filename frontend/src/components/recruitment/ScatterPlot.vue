@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/vue'
+import { RiArrowDownSLine, RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/vue'
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
-import { useElementSize, useMediaQuery } from '@vueuse/core'
+import { useElementSize } from '@vueuse/core'
 import { degreeLabel, scatterData } from '@/lib/recruitment'
 import type { JobSample } from '@/lib/recruitment'
 
@@ -9,7 +9,6 @@ const props = defineProps<{ jobs: JobSample[]; x: string; y: string }>()
 const plot = computed(() => scatterData(props.jobs, props.x, props.y))
 const plotFrame = useTemplateRef<HTMLElement>('plotFrame')
 const { width } = useElementSize(plotFrame)
-const mobile = useMediaQuery('(width < 640px)')
 const plotWidth = computed(() => Math.max(220, width.value || 640))
 const left = computed(() => props.y === 'salary_value' ? 64 : 80)
 const right = computed(() => plotWidth.value - 24)
@@ -99,24 +98,27 @@ function pointKey(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div v-if="plot.valid" class="space-y-2 px-4 pt-2 pb-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <p v-if="active" class="rounded-md border bg-card px-2 py-1 text-xs" aria-live="polite">
+  <div v-if="plot.valid" class="space-y-1 px-3 pt-1 pb-1.5">
+    <div class="flex min-w-0 items-center gap-2 text-[11px]">
+      <p v-if="active" class="min-w-0 flex-1 truncate rounded-md border bg-card px-2 py-0.5" aria-live="polite">
         <span class="font-mono tabular-nums">{{ pointDescription(active) }}</span>
       </p>
-      <p class="text-xs text-muted-foreground">
-        {{ number.format(plot.valid) }} 条有效样本 · 当前绘制 {{ number.format(plot.points.length) }} / {{ number.format(plot.groups) }} 组。
-        最多绘制 {{ number.format(plot.groupLimit) }} 组，完整分组见下方明细。
+      <p v-else class="min-w-0 flex-1 truncate text-muted-foreground">
+        {{ number.format(plot.valid) }} 条有效样本
       </p>
+      <p
+        class="shrink-0 font-mono tabular-nums text-muted-foreground"
+        :title="`最多绘制 ${number.format(plot.groupLimit)} 组坐标，完整分组见下方明细。`"
+      >{{ number.format(plot.points.length) }} / {{ number.format(plot.groups) }} 组</p>
     </div>
     <div ref="plotFrame" class="min-w-0">
       <svg
-        :viewBox="`0 0 ${plotWidth} 178`"
-        class="block h-[178px] w-full text-muted-foreground"
+        :viewBox="`0 0 ${plotWidth} 190`"
+        class="block h-[190px] w-full text-muted-foreground"
         role="group"
         :aria-label="`${plot.xLabel}与${plot.yLabel}散点图。用方向键查看绘制点，全部坐标见下方分组明细。`"
       >
-        <g aria-hidden="true" class="font-mono tabular-nums" font-size="11">
+        <g aria-hidden="true" class="font-mono tabular-nums" font-size="12">
           <line :x1="left" y1="136" :x2="right" y2="136" class="stroke-border" />
           <line :x1="left" y1="18" :x2="left" y2="136" class="stroke-border" />
           <g v-for="tick in plot.xTicks" :key="tick.value">
@@ -124,9 +126,9 @@ function pointKey(event: KeyboardEvent, index: number) {
               :x1="chartX(tick.x)" y1="18" :x2="chartX(tick.x)" y2="136"
               class="stroke-border/60" stroke-dasharray="3 4"
             />
-            <text :x="chartX(tick.x)" y="152" text-anchor="middle" fill="currentColor">
+            <text :x="chartX(tick.x)" y="154" text-anchor="middle" fill="currentColor">
               <template v-if="x === 'degree_value' && tick.value === 2">
-                <tspan :x="chartX(tick.x)">高中</tspan><tspan :x="chartX(tick.x)" dy="13">中专</tspan>
+                <tspan :x="chartX(tick.x)">高中</tspan><tspan :x="chartX(tick.x)" dy="15">中专</tspan>
               </template>
               <template v-else>{{ tickLabel(x, tick.value) }}</template>
             </text>
@@ -140,10 +142,10 @@ function pointKey(event: KeyboardEvent, index: number) {
               {{ yTickLabel(tick.value) }}
             </text>
           </g>
-          <text :x="(left + right) / 2" y="176" text-anchor="middle" fill="currentColor" font-size="12">
+          <text :x="(left + right) / 2" y="188" text-anchor="middle" fill="currentColor" font-size="13">
             {{ plot.xLabel }}
           </text>
-          <text :x="left" y="11" fill="currentColor" font-size="12">{{ plot.yLabel }}</text>
+          <text :x="left" y="12" fill="currentColor" font-size="13">{{ plot.yLabel }}</text>
         </g>
         <circle
           v-for="(point, index) in plot.points"
@@ -156,7 +158,7 @@ function pointKey(event: KeyboardEvent, index: number) {
           :aria-label="pointDescription(point)"
           :aria-current="currentPoint === index ? 'true' : undefined"
           role="button"
-          class="fill-chart-4/80 dark:fill-chart-2/85 stroke-card outline-none hover:fill-chart-5 aria-[current=true]:fill-chart-5 dark:hover:fill-chart-1 dark:aria-[current=true]:fill-chart-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          class="fill-chart-1 stroke-card outline-none hover:fill-chart-2 aria-[current=true]:fill-chart-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           @mouseenter="currentPoint = index"
           @focus="focusPoint(index)"
           @click="focusPoint(index)"
@@ -175,39 +177,41 @@ function pointKey(event: KeyboardEvent, index: number) {
         />
       </svg>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <p>最多等间隔绘制 1,000 组坐标。相同坐标合并，圆点越大代表样本越多。</p>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      <p class="truncate" title="最多等间隔绘制 1,000 组坐标。相同坐标合并，圆点大小和数值表示样本量。">相同坐标合并 · 圆点大小表示样本量</p>
       <ul aria-label="气泡样本量" class="flex items-center gap-3 font-mono tabular-nums">
         <li v-for="count in legend" :key="count" class="flex items-center gap-1">
           <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true">
-            <circle cx="8" cy="8" :r="bubbleRadius(count)" class="fill-chart-4/80 dark:fill-chart-2/85" />
+            <circle cx="8" cy="8" :r="bubbleRadius(count)" class="fill-chart-1" />
           </svg>
-          {{ count === 32 ? '32+' : count }}
+          {{ count === 32 ? '32+' : count }} 条
         </li>
       </ul>
     </div>
-    <details :open="!mobile" class="border-t pt-2">
-      <summary class="cursor-pointer rounded-sm text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-        全量坐标分组明细
+    <details class="group border-t pt-1">
+      <summary class="flex cursor-pointer items-center gap-1.5 rounded-sm text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+        <RiArrowDownSLine class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+        <span>全量坐标分组明细</span>
+        <span class="font-normal text-muted-foreground group-open:hidden">全部 {{ number.format(plot.groups) }} 组</span>
       </summary>
       <div
         :key="page" role="region" aria-label="当前页坐标分组" tabindex="0"
-        class="mt-2 max-h-20 overflow-auto [&_[data-slot=table-container]]:overflow-visible"
+        class="mt-2 min-w-0 overflow-hidden rounded-md border"
       >
-        <UiTable class="text-xs">
+        <UiTable class="text-[13px]">
           <UiTableCaption class="sr-only">全部坐标分组及样本数，每页 {{ pageSize }} 组</UiTableCaption>
-          <UiTableHeader class="sticky top-0 bg-muted">
+          <UiTableHeader class="bg-muted">
             <UiTableRow>
-              <UiTableHead class="h-6">{{ plot.xLabel }}</UiTableHead>
-              <UiTableHead class="h-6">{{ plot.yLabel }}</UiTableHead>
+              <UiTableHead class="h-6 text-right">{{ plot.xLabel }}</UiTableHead>
+              <UiTableHead class="h-6 text-right">{{ plot.yLabel }}</UiTableHead>
               <UiTableHead class="h-6 text-right">样本数</UiTableHead>
             </UiTableRow>
           </UiTableHeader>
           <UiTableBody>
             <UiTableRow v-for="point in visibleGroups" :key="`${point.x}:${point.y}`">
-              <UiTableCell class="py-0.5 font-mono tabular-nums">{{ coordinate(x, point.x) }}</UiTableCell>
-              <UiTableCell class="py-0.5 font-mono tabular-nums">{{ coordinate(y, point.y) }}</UiTableCell>
-              <UiTableCell class="py-0.5 text-right font-mono tabular-nums">{{ number.format(point.count) }}</UiTableCell>
+              <UiTableCell class="py-1 text-right font-mono tabular-nums">{{ coordinate(x, point.x) }}</UiTableCell>
+              <UiTableCell class="py-1 text-right font-mono tabular-nums">{{ coordinate(y, point.y) }}</UiTableCell>
+              <UiTableCell class="py-1 text-right font-mono tabular-nums">{{ number.format(point.count) }}</UiTableCell>
             </UiTableRow>
           </UiTableBody>
         </UiTable>
@@ -235,6 +239,7 @@ function pointKey(event: KeyboardEvent, index: number) {
                 :aria-label="`第 ${item.value} 页`"
                 :aria-current="item.value === page ? 'page' : undefined"
                 size="icon-sm"
+                class="font-mono tabular-nums"
               >{{ item.value }}</UiPaginationItem>
               <UiPaginationEllipsis v-else />
             </template>

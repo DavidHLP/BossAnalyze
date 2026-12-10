@@ -33,7 +33,7 @@ function deferComposingInput(event: Event) {
         :aria-labelledby="`${id}-label`"
         :aria-describedby="`${id}-value ${describedBy ?? ''}`"
       >
-        <UiButton type="button" variant="outline" class="w-full justify-between bg-background px-2.5 font-normal">
+        <UiButton type="button" variant="outline" class="w-full justify-between px-2.5 font-normal">
           <span :id="`${id}-value`" class="truncate">{{ selectedLabel }}</span>
           <RiExpandUpDownLine class="text-muted-foreground" aria-hidden="true" />
         </UiButton>

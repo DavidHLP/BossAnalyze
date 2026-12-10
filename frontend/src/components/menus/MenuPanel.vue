@@ -319,7 +319,7 @@ async function save() {
           >
             <dt class="text-xs text-muted-foreground">{{ field.label }}</dt>
             <dd v-if="field.label === '状态'" class="mt-1.5">
-              <StatusBadge :tone="node.status === 1 ? 'success' : node.status === 0 ? 'warning' : 'neutral'">
+              <StatusBadge :tone="node.status === 1 ? 'success' : 'neutral'">
                 {{ field.value }}
               </StatusBadge>
             </dd>
@@ -387,7 +387,7 @@ async function save() {
           <UiAlertDescription class="text-inherit">{{
             readFailed ? '重新读取失败，请稍后重试。' : '请重新读取菜单，并核对最终配置。'
           }}</UiAlertDescription>
-          <UiButton type="button" variant="outline" size="sm" class="mt-2 text-foreground"
+          <UiButton type="button" variant="outline" size="sm" class="mt-2"
             :aria-disabled="pending || sessionChanged" @click="reread">重新读取菜单</UiButton>
         </UiAlert>
         <section class="space-y-4" aria-label="菜单资料">

@@ -31,6 +31,13 @@ export interface UserDraft {
   introduction: string
 }
 
+export function userTime(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?))?$/.exec(value.trim())
+  if (!match) return value.trim() || '—'
+  const date = `${Number(match[1])}年${Number(match[2])}月${Number(match[3])}日`
+  return match[4] ? `${date} ${match[4]}` : date
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }

@@ -25,6 +25,12 @@ const results = computed(() => resumes.value
     (!applied.value.branch || applied.value.branch === item.currentBranch))
   .sort((a, b) => applied.value.sort === 'title' ? a.title.localeCompare(b.title, 'zh-CN') :
     resumeStamp(b.updatedAt ?? b.createdAt) - resumeStamp(a.updatedAt ?? a.createdAt)))
+const latestActivity = computed(() => [...resumes.value]
+  .sort((a, b) => resumeStamp(b.updatedAt ?? b.createdAt) - resumeStamp(a.updatedAt ?? a.createdAt))
+  .slice(0, 5))
+function compactResumeTime(value: string | number | undefined) {
+  return resumeTime(value).slice(5, 16)
+}
 const dialog = ref<'create' | 'copy' | 'rename' | 'delete' | null>(null)
 const selected = ref<ResumeRecord | null>(null)
 const copyPreview = computed(() => selected.value
@@ -65,6 +71,7 @@ function resetCreateDraft() {
 }
 const mainHeading = ref<HTMLElement | null>(null)
 let trigger: HTMLElement | null = null
+let rowMenuTrigger: HTMLElement | null = null
 let loadingVersion = 0
 let mounted = true
 
@@ -119,9 +126,13 @@ function reset() {
   apply()
 }
 
-function open(kind: NonNullable<typeof dialog.value>, event: MouseEvent, row?: ResumeRecord) {
+function rememberRowMenu(event: Event) {
+  rowMenuTrigger = event.currentTarget as HTMLElement
+}
+
+function open(kind: NonNullable<typeof dialog.value>, event: Event, row?: ResumeRecord, focusTarget?: HTMLElement | null) {
   if (writeDisabled.value) return
-  trigger = event.currentTarget as HTMLElement
+  trigger = focusTarget ?? (event.currentTarget as HTMLElement)
   selected.value = row ?? null
   // Keep an unconfirmed create draft: the write may have succeeded even when its reply was lost.
   if (kind !== 'create') title.value = kind === 'copy' && row ? resumeCopyTitle(row.title) : row?.title ?? ''
@@ -224,41 +235,41 @@ async function confirm() {
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-5" aria-labelledby="resumes-title">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex flex-col gap-2">
-        <h1 id="resumes-title" ref="mainHeading" tabindex="-1" class="text-3xl font-semibold tracking-tight">我的简历</h1>
-        <p class="text-sm text-muted-foreground">仅本人可见，每次保存均写入版本快照。</p>
+  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="resumes-title">
+    <header class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 id="resumes-title" ref="mainHeading" tabindex="-1" class="text-2xl font-semibold tracking-tight">我的简历</h1>
+        <p class="text-xs text-muted-foreground">仅本人可见，每次保存均写入版本快照。</p>
       </div>
-      <UiButton :disabled="writeDisabled" @click="open('create', $event)"><RiAddLine data-icon="inline-start" />新建简历</UiButton>
+      <UiButton size="sm" :disabled="writeDisabled" @click="open('create', $event)"><RiAddLine data-icon="inline-start" />新建简历</UiButton>
     </header>
 
-    <form class="flex flex-wrap items-end gap-3 border bg-card p-4" @submit.prevent="apply">
-      <UiField class="min-w-40 flex-1 sm:max-w-72">
-        <UiFieldLabel for="resume-query">简历标题</UiFieldLabel>
-        <UiInput id="resume-query" v-model="query" type="search" placeholder="按简历标题搜索" />
+    <form class="flex min-w-0 flex-wrap items-end gap-2 border bg-card p-2.5" @submit.prevent="apply">
+      <UiField class="min-w-40 flex-1 gap-1 sm:max-w-64">
+        <UiFieldLabel for="resume-query" class="text-xs">简历标题</UiFieldLabel>
+        <UiInput id="resume-query" v-model="query" type="search" placeholder="按简历标题搜索" class="h-8 text-[13px]" />
       </UiField>
-      <UiField class="w-auto min-w-32 flex-1 sm:flex-none">
-        <UiFieldLabel for="resume-branch">当前分支</UiFieldLabel>
-        <select id="resume-branch" v-model="branch" class="h-8 border bg-background px-2 text-sm">
-          <option value="">全部分支</option>
+      <UiField class="w-auto min-w-28 flex-1 gap-1 sm:flex-none">
+        <UiFieldLabel for="resume-branch" class="text-xs">版本线</UiFieldLabel>
+        <select id="resume-branch" v-model="branch" class="h-8 min-w-0 border bg-background px-2 text-[13px]">
+          <option value="">全部版本线</option>
           <option v-for="item in branches" :key="item" :value="item">{{ item }}</option>
         </select>
       </UiField>
-      <UiField class="w-auto min-w-32 flex-1 sm:flex-none">
-        <UiFieldLabel for="resume-sort">排序</UiFieldLabel>
-        <select id="resume-sort" v-model="sort" class="h-8 border bg-background px-2 text-sm">
+      <UiField class="w-auto min-w-28 flex-1 gap-1 sm:flex-none">
+        <UiFieldLabel for="resume-sort" class="text-xs">排序</UiFieldLabel>
+        <select id="resume-sort" v-model="sort" class="h-8 min-w-0 border bg-background px-2 text-[13px]">
           <option value="recent">最近更新</option><option value="title">按标题</option>
         </select>
       </UiField>
-      <div class="flex flex-wrap gap-2">
-        <UiButton type="submit" variant="secondary">查询</UiButton>
-        <UiButton type="button" variant="ghost" @click="reset">重置</UiButton>
-        <UiButton type="button" variant="outline" :disabled="pending || committing" @click="refreshList"><RiRefreshLine data-icon="inline-start" />刷新</UiButton>
+      <div class="flex flex-wrap items-center gap-1">
+        <UiButton type="submit" variant="secondary" size="sm">查询</UiButton>
+        <UiButton type="button" variant="ghost" size="sm" @click="reset">重置</UiButton>
+        <UiButton type="button" variant="ghost" size="icon-sm" :disabled="pending || committing" aria-label="刷新简历列表" title="刷新简历列表" @click="refreshList"><RiRefreshLine aria-hidden="true" /></UiButton>
       </div>
     </form>
 
-    <p v-if="notice" role="status" class="text-sm text-muted-foreground">{{ notice }}</p>
+    <p v-if="notice" role="status" class="text-xs leading-normal text-muted-foreground">{{ notice }}</p>
     <UiSkeleton v-if="pending" role="status" aria-label="正在读取简历" class="h-44" />
     <UiAlert v-else-if="loadError" role="alert" variant="destructive">
       <UiAlertDescription>{{ loadError }} <UiButton variant="outline" size="sm" :disabled="committing" @click="refreshList">重试</UiButton></UiAlertDescription>
@@ -269,50 +280,106 @@ async function confirm() {
       <UiButton v-else variant="outline" :disabled="writeDisabled" @click="open('create', $event)">创建第一份简历</UiButton>
     </div>
     <template v-else>
-      <div class="hidden border bg-card lg:block">
-        <UiTable>
-          <UiTableCaption class="sr-only">我的简历</UiTableCaption>
-          <UiTableHeader><UiTableRow class="bg-muted/50">
-            <UiTableHead>简历标题</UiTableHead><UiTableHead>当前分支</UiTableHead><UiTableHead>HEAD</UiTableHead>
-            <UiTableHead class="text-right">分支数</UiTableHead><UiTableHead>最近更新时间</UiTableHead><UiTableHead class="text-right">操作</UiTableHead>
-          </UiTableRow></UiTableHeader>
-          <UiTableBody>
-            <UiTableRow v-for="item in results" :key="item.id">
-              <UiTableCell class="max-w-64 break-words font-medium">
-                <RouterLink :to="'/resumes/' + item.id + '/edit'" class="hover:underline">{{ item.title }}</RouterLink>
-              </UiTableCell>
-              <UiTableCell><UiBadge variant="secondary">{{ item.currentBranch ?? '—' }}</UiBadge></UiTableCell>
-              <UiTableCell class="font-mono text-xs">{{ shortCommit(item.headCommit) }}</UiTableCell>
-              <UiTableCell class="text-right tabular-nums">{{ item.branches ? Object.keys(item.branches).length : '—' }}</UiTableCell>
-              <UiTableCell class="tabular-nums">{{ resumeTime(item.updatedAt ?? item.createdAt) }}</UiTableCell>
-              <UiTableCell>
-                <div class="flex justify-end gap-1">
-                  <UiButton as-child variant="ghost" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions'">版本历史</RouterLink></UiButton>
-                  <UiButton variant="ghost" size="sm" :disabled="writeDisabled" @click="open('copy', $event, item)">复制简历</UiButton>
-                  <UiButton variant="ghost" size="sm" :disabled="writeDisabled" @click="open('rename', $event, item)">重命名</UiButton>
-                  <UiButton variant="ghost" size="sm" :disabled="writeDisabled" @click="open('delete', $event, item)">删除</UiButton>
-                </div>
-              </UiTableCell>
-            </UiTableRow>
-          </UiTableBody>
-        </UiTable>
-      </div>
-      <ul class="divide-y border bg-card lg:hidden">
-        <li v-for="item in results" :key="item.id" class="flex min-w-0 flex-col gap-3 p-4">
-          <RouterLink :to="'/resumes/' + item.id + '/edit'" class="break-words font-medium hover:underline">{{ item.title }}</RouterLink>
-          <p class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <UiBadge variant="secondary">{{ item.currentBranch ?? '—' }}</UiBadge>
-            {{ resumeTime(item.updatedAt ?? item.createdAt) }}
-          </p>
-          <div class="flex flex-wrap gap-1">
-            <UiButton as-child variant="outline" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions'">版本历史</RouterLink></UiButton>
-            <UiButton variant="ghost" size="sm" :disabled="writeDisabled" @click="open('copy', $event, item)">复制简历</UiButton>
-            <UiButton variant="ghost" size="sm" :disabled="writeDisabled" @click="open('rename', $event, item)">重命名</UiButton>
-            <UiButton variant="ghost" size="sm" :disabled="writeDisabled" @click="open('delete', $event, item)">删除</UiButton>
+      <div class="grid min-w-0 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <section aria-labelledby="resume-list-title" class="flex min-w-0 flex-col border bg-card">
+          <header class="flex min-h-10 items-center justify-between gap-2 border-b px-2.5 py-1.5">
+            <h2 id="resume-list-title" class="text-sm font-semibold">简历列表</h2>
+            <p class="text-xs tabular-nums text-muted-foreground">共 {{ results.length }} 份简历</p>
+          </header>
+          <div class="hidden min-w-0 flex-1 lg:block">
+            <UiTable class="table-fixed text-[13px] [&_tbody_tr]:h-12 [&_td]:px-1 [&_td]:py-0 [&_th]:h-8 [&_th]:px-1 [&_th]:py-0">
+              <UiTableCaption class="sr-only">我的简历</UiTableCaption>
+              <UiTableHeader><UiTableRow class="h-8 bg-muted/50 hover:bg-muted/50">
+                <UiTableHead class="w-[26%]">简历标题</UiTableHead><UiTableHead class="w-[12%]">当前版本线</UiTableHead>
+                <UiTableHead class="w-[12%]">当前版本</UiTableHead><UiTableHead class="w-[9%] text-right">版本线数</UiTableHead>
+                <UiTableHead class="w-[16%] text-right">最近更新时间</UiTableHead><UiTableHead class="w-[25%] text-right">操作</UiTableHead>
+              </UiTableRow></UiTableHeader>
+              <UiTableBody>
+                <UiTableRow v-for="item in results" :key="item.id">
+                  <UiTableCell class="overflow-hidden font-medium">
+                    <RouterLink :to="'/resumes/' + item.id + '/edit'" class="block truncate hover:underline" :title="item.title">{{ item.title }}</RouterLink>
+                  </UiTableCell>
+                  <UiTableCell class="overflow-hidden">
+                    <UiBadge variant="secondary" class="max-w-full min-w-0 justify-start px-1.5">
+                      <span class="truncate" :title="item.currentBranch ?? undefined">{{ item.currentBranch ?? '—' }}</span>
+                    </UiBadge>
+                  </UiTableCell>
+                  <UiTableCell class="overflow-hidden font-mono text-xs"><span class="block truncate" :title="item.headCommit ?? undefined">{{ shortCommit(item.headCommit) }}</span></UiTableCell>
+                  <UiTableCell class="text-right tabular-nums">{{ item.branches ? Object.keys(item.branches).length : '—' }}</UiTableCell>
+                  <UiTableCell class="text-right tabular-nums text-muted-foreground"><time :datetime="item.updatedAt === undefined ? undefined : String(item.updatedAt)" :title="resumeTime(item.updatedAt ?? item.createdAt)">{{ compactResumeTime(item.updatedAt ?? item.createdAt) }}</time></UiTableCell>
+                  <UiTableCell>
+                    <div class="flex items-center justify-end gap-1">
+                      <UiButton as-child variant="outline" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions'">版本历史</RouterLink></UiButton>
+                      <UiDropdownMenu>
+                        <UiDropdownMenuTrigger as-child>
+                          <UiButton variant="ghost" size="sm" :disabled="writeDisabled" :aria-label="'更多操作：' + item.title"
+                            @focus="rememberRowMenu" @pointerdown="rememberRowMenu">更多</UiButton>
+                        </UiDropdownMenuTrigger>
+                        <UiDropdownMenuContent align="end" class="w-44">
+                          <UiDropdownMenuItem :disabled="writeDisabled" @select="open('copy', $event, item, rowMenuTrigger)">复制简历</UiDropdownMenuItem>
+                          <UiDropdownMenuItem :disabled="writeDisabled" @select="open('rename', $event, item, rowMenuTrigger)">重命名</UiDropdownMenuItem>
+                          <UiDropdownMenuSeparator />
+                          <UiDropdownMenuItem variant="destructive" :disabled="writeDisabled" @select="open('delete', $event, item, rowMenuTrigger)">删除简历</UiDropdownMenuItem>
+                        </UiDropdownMenuContent>
+                      </UiDropdownMenu>
+                    </div>
+                  </UiTableCell>
+                </UiTableRow>
+              </UiTableBody>
+            </UiTable>
           </div>
-        </li>
-      </ul>
-      <p class="text-sm tabular-nums text-muted-foreground">共 {{ results.length }} 份简历</p>
+          <ul class="divide-y lg:hidden">
+            <li v-for="item in results" :key="item.id" class="flex min-w-0 flex-col gap-2 p-3">
+              <RouterLink :to="'/resumes/' + item.id + '/edit'" class="block truncate text-[13px] font-medium hover:underline" :title="item.title">{{ item.title }}</RouterLink>
+              <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span class="inline-flex min-w-0 items-center gap-1">版本线 <UiBadge variant="secondary" class="max-w-40 truncate" :title="item.currentBranch ?? undefined">{{ item.currentBranch ?? '—' }}</UiBadge></span>
+                <span class="font-mono" :title="item.headCommit ?? undefined">版本 {{ shortCommit(item.headCommit) }}</span>
+                <time class="tabular-nums" :datetime="item.updatedAt === undefined ? undefined : String(item.updatedAt)" :title="resumeTime(item.updatedAt ?? item.createdAt)">{{ compactResumeTime(item.updatedAt ?? item.createdAt) }}</time>
+              </p>
+              <div class="flex flex-wrap items-center gap-1">
+                <UiButton as-child variant="outline" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions'">版本历史</RouterLink></UiButton>
+                <UiDropdownMenu>
+                  <UiDropdownMenuTrigger as-child>
+                    <UiButton variant="ghost" size="sm" :disabled="writeDisabled" :aria-label="'更多操作：' + item.title"
+                      @focus="rememberRowMenu" @pointerdown="rememberRowMenu">更多</UiButton>
+                  </UiDropdownMenuTrigger>
+                  <UiDropdownMenuContent align="end" class="w-44">
+                    <UiDropdownMenuItem :disabled="writeDisabled" @select="open('copy', $event, item, rowMenuTrigger)">复制简历</UiDropdownMenuItem>
+                    <UiDropdownMenuItem :disabled="writeDisabled" @select="open('rename', $event, item, rowMenuTrigger)">重命名</UiDropdownMenuItem>
+                    <UiDropdownMenuSeparator />
+                    <UiDropdownMenuItem variant="destructive" :disabled="writeDisabled" @select="open('delete', $event, item, rowMenuTrigger)">删除简历</UiDropdownMenuItem>
+                  </UiDropdownMenuContent>
+                </UiDropdownMenu>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <aside aria-labelledby="resume-activity-title" class="flex min-w-0 flex-col border bg-card">
+          <header class="flex min-h-10 items-baseline justify-between gap-2 border-b px-2.5 py-1.5">
+            <h2 id="resume-activity-title" class="text-sm font-semibold">版本动态</h2>
+            <p class="text-xs text-muted-foreground">最近更新</p>
+          </header>
+          <ol v-if="latestActivity.length" class="divide-y">
+            <li v-for="item in latestActivity" :key="item.id">
+              <RouterLink :to="'/resumes/' + item.id + '/versions'"
+                class="flex min-w-0 flex-col gap-1 px-2.5 py-2.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring"
+                :aria-label="'查看版本历史：' + item.title">
+                <span class="flex min-w-0 items-center gap-2">
+                  <span class="min-w-0 flex-1 truncate text-[13px] font-medium" :title="item.title">{{ item.title }}</span>
+                  <time class="shrink-0 text-xs tabular-nums text-muted-foreground" :datetime="item.updatedAt === undefined ? undefined : String(item.updatedAt)" :title="resumeTime(item.updatedAt ?? item.createdAt)">{{ compactResumeTime(item.updatedAt ?? item.createdAt) }}</time>
+                </span>
+                <span class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                  <UiBadge variant="secondary" class="min-w-0 max-w-36 truncate" :title="item.currentBranch ?? undefined">{{ item.currentBranch ?? '—' }}</UiBadge>
+                  <span class="shrink-0 font-mono" :title="item.headCommit ?? undefined">版本 {{ shortCommit(item.headCommit) }}</span>
+                  <span class="ml-auto shrink-0">查看</span>
+                </span>
+              </RouterLink>
+            </li>
+          </ol>
+          <p v-else class="p-3 text-xs text-muted-foreground">暂无版本动态。</p>
+        </aside>
+      </div>
     </template>
 
     <UiDialog :open="dialog !== null" @update:open="close">

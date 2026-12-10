@@ -257,16 +257,16 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-6" aria-labelledby="menus-title">
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <div class="space-y-1">
-        <h1 id="menus-title" class="text-2xl font-semibold tracking-tight sm:text-3xl">菜单管理</h1>
-        <p class="text-sm text-muted-foreground">维护控制台菜单、路由和操作节点。</p>
+  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="menus-title">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 id="menus-title" class="text-2xl font-semibold tracking-tight">菜单管理</h1>
+        <p class="text-xs text-muted-foreground">维护控制台菜单、路由和操作节点。</p>
       </div>
-      <UiButton :disabled="writeLocked" @click="show($event, 'create')"
+      <UiButton size="sm" :disabled="writeLocked" @click="show($event, 'create')"
         ><HugeiconsIcon
           :icon="Add01Icon"
-          class="size-4"
+          class="size-3.5"
           data-icon="inline-start"
           aria-hidden="true"
         />新增顶级菜单</UiButton
@@ -281,30 +281,31 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
     <UiAlert v-if="awaitingRead" class="border-status-warning-foreground/25 bg-status-warning-surface text-status-warning-foreground">
       <UiAlertTitle>{{ awaitingRead === 'delete' ? '菜单删除已提交，未确认' : '菜单配置已提交，未确认' }}</UiAlertTitle>
       <UiAlertDescription class="text-inherit">请重新读取菜单并核对最终配置。</UiAlertDescription>
-      <UiButton variant="outline" size="sm" class="mt-2 text-foreground" :aria-disabled="pending || sessionChanged" @click="refresh">
+      <UiButton variant="outline" size="sm" class="mt-2" :aria-disabled="pending || sessionChanged" @click="refresh">
         重新读取菜单
       </UiButton>
     </UiAlert>
     <form
-      class="flex min-w-0 flex-wrap items-end gap-x-6 gap-y-4 rounded-lg border border-border bg-card p-4"
+      class="flex min-w-0 flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2.5"
       aria-label="菜单筛选"
       @submit.prevent="search"
     >
-      <UiField class="w-full sm:w-72"
-        ><UiFieldLabel for="menus-search">名称、路径或权限</UiFieldLabel
+      <UiField class="w-full gap-1 sm:w-72"
+        ><UiFieldLabel for="menus-search" class="text-xs">名称、路径或权限</UiFieldLabel
         ><UiInput
           id="menus-search"
           v-model="filters.query"
+          class="h-8"
           maxlength="255"
           placeholder="搜索菜单"
           :disabled="pending"
       /></UiField>
-      <UiField class="w-full sm:w-auto"
-        ><UiFieldLabel as="span">状态</UiFieldLabel
+      <UiField class="w-full gap-1 sm:w-auto"
+        ><UiFieldLabel as="span" class="text-xs">状态</UiFieldLabel
         ><UiRadioGroup
           v-model="filters.status"
           aria-label="筛选菜单状态"
-          class="flex min-h-8 gap-4"
+          class="flex min-h-8 gap-3"
           :disabled="pending"
           ><label
             v-for="option in [
@@ -313,27 +314,27 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               { value: '0', label: '停用' },
             ]"
             :key="option.value"
-            class="flex items-center gap-2 text-sm"
+            class="flex items-center gap-1.5 text-xs"
             ><UiRadioGroupItem :value="option.value" />{{ option.label }}</label
           ></UiRadioGroup
         ></UiField
       >
       <div class="flex gap-2">
-        <UiButton type="submit" variant="secondary" :aria-disabled="pending || sessionChanged"
+        <UiButton type="submit" variant="outline" size="sm" :aria-disabled="pending || sessionChanged"
           ><HugeiconsIcon
             :icon="Search01Icon"
-            class="size-4"
+            class="size-3.5"
             data-icon="inline-start"
             aria-hidden="true"
           />查询</UiButton
-        ><UiButton type="button" variant="outline" :disabled="pending" @click="reset"
+        ><UiButton type="button" variant="outline" size="sm" :disabled="pending" @click="reset"
           >重置</UiButton
         >
       </div>
     </form>
     <div class="min-w-0 rounded-lg border border-border bg-card" :aria-busy="pending">
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b-[0.5px] border-border/70 p-4"
+        class="flex flex-wrap items-center justify-between gap-3 border-b-[0.5px] border-border/70 px-3 py-2"
       >
         <h2 ref="listTitle" tabindex="-1" class="text-sm font-medium">
           菜单树
@@ -365,13 +366,13 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 .map((row) => row.node.id)
             "
             >收起全部</UiButton
-          ><UiButton variant="ghost" size="sm" :aria-disabled="pending || sessionChanged" @click="refresh"
+          ><UiButton variant="ghost" size="icon-sm" :aria-disabled="pending || sessionChanged" :aria-busy="pending" aria-label="刷新菜单" title="刷新菜单" @click="refresh"
             ><HugeiconsIcon
               :icon="RefreshIcon"
               class="size-4"
               :class="{ 'motion-safe:animate-spin': pending }"
               aria-hidden="true"
-            />刷新</UiButton
+            /></UiButton
           >
         </div>
       </div>
@@ -416,17 +417,17 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         <UiButton v-if="filtering" variant="outline" @click="reset">清除筛选</UiButton
         ><UiButton v-else variant="outline" :disabled="writeLocked" @click="show($event, 'create')">新增菜单</UiButton>
       </div>
-      <UiTable v-else
+      <UiTable v-else class="text-[13px]"
         ><UiTableCaption class="sr-only">菜单层级、类型、状态、路径、权限和操作</UiTableCaption
         ><UiTableHeader
           ><UiTableRow class="border-b-[0.5px]"
-            ><UiTableHead class="px-4">菜单</UiTableHead
-            ><UiTableHead class="hidden sm:table-cell">类型</UiTableHead
-            ><UiTableHead class="hidden text-center md:table-cell">状态</UiTableHead
-            ><UiTableHead class="hidden lg:table-cell">路由 / 权限</UiTableHead
-            ><UiTableHead class="hidden text-right xl:table-cell">排序</UiTableHead
+            ><UiTableHead class="h-8 px-3 text-xs">菜单</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-xs sm:table-cell">类型</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-center text-xs md:table-cell">状态</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-xs lg:table-cell">路由 / 权限</UiTableHead
+            ><UiTableHead class="hidden h-8 px-3 text-right text-xs xl:table-cell">排序</UiTableHead
             ><UiTableHead
-              class="sticky right-0 z-10 w-28 min-w-28 bg-card text-center shadow-[-4px_0_6px_-6px_var(--border)] sm:w-44 sm:min-w-44"
+              class="sticky right-0 z-10 h-8 w-40 min-w-40 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
               >操作</UiTableHead
             ></UiTableRow
           ></UiTableHeader
@@ -435,20 +436,18 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           ><UiTableRow
             v-for="row in rows"
             :key="row.node.id"
-            class="border-b-[0.5px] bg-(--menu-row-color)! hover:bg-muted!"
-            :style="{ '--menu-row-color': filtering && !row.match
-              ? 'color-mix(in oklab, var(--muted) 25%, var(--card))'
-              : 'var(--card)' }"
+            class="border-b-[0.5px] hover:bg-accent! [&>td]:h-11 [&>td]:py-1"
+            :class="filtering && !row.match ? 'bg-muted!' : 'bg-card!'"
           >
-            <UiTableCell class="min-w-40 max-w-80 whitespace-normal px-2 sm:min-w-48 sm:px-4"
+            <UiTableCell class="min-w-40 px-2 sm:min-w-48 sm:px-3"
               ><div
-                class="flex items-start gap-1 pl-[calc(var(--depth)*0.5rem)] sm:pl-[calc(var(--depth)*1rem)]"
+                class="flex items-center gap-1 pl-[calc(var(--depth)*0.5rem)] sm:pl-[calc(var(--depth)*1rem)]"
                 :style="{ '--depth': Math.min(row.depth, 5) }"
               >
                 <UiButton
                   v-if="row.node.children.length"
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-xs"
                   class="shrink-0"
                   :disabled="filtering"
                   :aria-label="`展开或收起${row.node.meta.metaTitle}`"
@@ -456,59 +455,62 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                   @click="toggle(row.node.id)"
                   ><HugeiconsIcon
                     :icon="ArrowRight01Icon"
-                    class="size-4"
+                    class="size-3.5"
                     :class="{ 'rotate-90': filtering || !collapsed.includes(row.node.id) }"
                     aria-hidden="true" /></UiButton
-                ><span v-else class="w-8 shrink-0" aria-hidden="true" />
-                <div class="min-w-0">
-                  <UiButton
-                    variant="ghost"
-                    class="h-auto min-h-8 justify-start whitespace-normal break-all p-0 text-left font-medium hover:bg-transparent hover:text-accent-data-foreground hover:underline underline-offset-4"
-                    :aria-label="`查看${row.node.meta.metaTitle}`"
-                    @click="show($event, 'view', row.node)"
-                    >{{ row.node.meta.metaTitle }}</UiButton
-                  >
-                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                    <span class="font-mono tabular-nums">ID {{ row.node.id }}</span>
+                ><span v-else class="w-6 shrink-0" aria-hidden="true" />
+                <div class="min-w-0 flex-1">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <UiButton
+                      variant="link"
+                      class="h-5 min-w-0 max-w-80 justify-start truncate p-0 text-left text-[13px] font-medium leading-5"
+                      :aria-label="`查看${row.node.meta.metaTitle}`"
+                      :title="row.node.meta.metaTitle"
+                      @click="show($event, 'view', row.node)"
+                      >{{ row.node.meta.metaTitle }}</UiButton
+                    >
+                    <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">ID {{ row.node.id }}</span>
+                  </div>
+                  <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs leading-4 text-muted-foreground">
                     <StatusBadge v-if="filtering && !row.match">祖先上下文</StatusBadge>
                     <StatusBadge v-if="row.node.meta.hidden" tone="warning">整枝隐藏</StatusBadge>
                     <StatusBadge v-if="row.node.meta.metaHidden">仅藏导航</StatusBadge>
                     <UiBadge class="sm:hidden" variant="outline">{{ menuType(row.node.meta.type) ?? '未知类型' }}</UiBadge>
                     <StatusBadge class="md:hidden"
-                      :tone="row.node.status === 1 ? 'success' : row.node.status === 0 ? 'warning' : 'neutral'">
+                      :tone="row.node.status === 1 ? 'success' : 'neutral'">
                       {{ row.node.status === 1 ? '启用' : row.node.status === 0 ? '停用' : '未知' }}
                     </StatusBadge>
+                    <span v-if="!row.node.permission?.trim()">{{ missingPermission }}</span>
                   </div>
-                  <p v-if="!row.node.permission?.trim()" class="mt-1 text-xs text-muted-foreground">{{ missingPermission }}</p>
                 </div>
               </div></UiTableCell
             >
-            <UiTableCell class="hidden sm:table-cell"
+            <UiTableCell class="hidden px-3 sm:table-cell"
               ><UiBadge variant="outline">{{ menuType(row.node.meta.type) ?? '未知类型' }}</UiBadge></UiTableCell
             >
-            <UiTableCell class="hidden text-center md:table-cell"
+            <UiTableCell class="hidden px-3 text-center md:table-cell"
               ><StatusBadge
-                :tone="row.node.status === 1 ? 'success' : row.node.status === 0 ? 'warning' : 'neutral'"
+                :tone="row.node.status === 1 ? 'success' : 'neutral'"
                 >{{
                   row.node.status === 1 ? '启用' : row.node.status === 0 ? '停用' : '未知'
                 }}</StatusBadge
               ></UiTableCell
             >
-            <UiTableCell class="hidden max-w-56 whitespace-normal break-all font-mono text-xs lg:table-cell"
-              ><p>{{ row.node.path }}</p>
-              <p class="mt-1 text-muted-foreground">
+            <UiTableCell class="hidden px-3 font-mono text-xs lg:table-cell"
+              ><p class="max-w-56 truncate" :title="row.node.path">{{ row.node.path }}</p>
+              <p class="max-w-56 truncate text-muted-foreground" :title="row.node.permission || '无权限标识'">
                 {{ row.node.permission || '无权限标识' }}
               </p></UiTableCell
-            ><UiTableCell class="hidden text-right font-mono tabular-nums xl:table-cell">{{
+            ><UiTableCell class="hidden px-3 text-right font-mono tabular-nums xl:table-cell">{{
               row.node.menuOrder
             }}</UiTableCell>
             <UiTableCell
-              class="sticky right-0 z-10 w-28 min-w-28 bg-(--menu-row-color) group-hover/row:bg-muted px-1 text-center shadow-[-4px_0_6px_-6px_var(--border)] sm:w-44 sm:min-w-44"
+              class="sticky right-0 z-10 w-40 min-w-40 border-l-[0.5px] border-border/70 bg-inherit px-1 text-center"
               ><div class="grid grid-cols-2 justify-center gap-1 sm:flex">
                 <UiButton
                   variant="ghost"
                   size="sm"
-                  class="col-span-2 px-1"
+                  class="col-span-2 px-1.5 text-[13px] sm:border-r-[0.5px] sm:border-border/70 sm:pr-2"
                   :aria-label="`添加子项 ${row.node.meta.metaTitle}`"
                   :aria-disabled="writeLocked || Boolean(childBlocker(row.node))"
                   :title="childBlocker(row.node)"
@@ -518,6 +520,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 ><UiButton
                   variant="ghost"
                   size="sm"
+                  class="px-1.5 text-[13px]"
                   :aria-label="`编辑${row.node.meta.metaTitle}`"
                   :aria-disabled="writeLocked || !row.node.permission?.trim()"
                   :title="!row.node.permission?.trim() ? missingPermission : undefined"
@@ -526,7 +529,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 ><UiButton
                   variant="ghost"
                   size="sm"
-                  class="text-destructive hover:text-destructive"
+                  :class="deleteBlocker(row.node) ? 'px-1.5 text-[13px]' : 'px-1.5 text-[13px] text-destructive hover:text-destructive'"
                   :aria-label="`删除${row.node.meta.metaTitle}`"
                   :aria-disabled="writeLocked || Boolean(deleteBlocker(row.node))"
                   :title="deleteBlocker(row.node)"
@@ -541,7 +544,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       </UiTable>
       <p
         v-if="!failed && tree.length"
-        class="border-t-[0.5px] border-border/70 px-4 py-3 text-xs text-muted-foreground"
+        class="border-t-[0.5px] border-border/70 px-3 py-2 text-xs text-muted-foreground"
       >
         {{
           filtering

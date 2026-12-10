@@ -27,7 +27,7 @@ const links = computed(() => [
             class="gap-2.5 data-[state=open]:bg-sidebar-accent"
           >
             <UiAvatar class="size-8 rounded-lg">
-              <UiAvatarFallback class="rounded-lg bg-accent-data-surface text-accent-data-foreground">
+              <UiAvatarFallback class="rounded-lg bg-muted text-foreground">
                 {{ initial }}
               </UiAvatarFallback>
             </UiAvatar>

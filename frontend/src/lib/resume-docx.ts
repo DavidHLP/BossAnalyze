@@ -88,7 +88,9 @@ export function resumeDocx(blocks: readonly PreviewBlock[], compact = false, the
         return [new Paragraph({ border: { bottom: separator } })]
     }
   })
-  const margin = convertMillimetersToTwip(Number.parseInt(resumePageMargin))
+  const [marginY, marginX = marginY] = resumePageMargin.split(/\s+/).map(value => Number.parseInt(value))
+  const marginTop = convertMillimetersToTwip(marginY!)
+  const marginLeft = convertMillimetersToTwip(marginX)
   const fontSize = (compact ? resumeCompactFontSizePt : resumeFontSizePt) * 2
   const lineHeight = compact ? resumeCompactLineHeight : resumeLineHeight
   return Packer.toBlob(new Document({
@@ -108,7 +110,7 @@ export function resumeDocx(blocks: readonly PreviewBlock[], compact = false, the
             width: convertMillimetersToTwip(Number.parseInt(resumePageWidth)),
             height: convertMillimetersToTwip(Number.parseInt(resumePageHeight)),
           },
-          margin: { top: margin, bottom: margin, left: margin, right: margin },
+          margin: { top: marginTop, bottom: marginTop, left: marginLeft, right: marginLeft },
         },
       },
       children: paragraphs,
