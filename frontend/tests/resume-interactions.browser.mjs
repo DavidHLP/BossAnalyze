@@ -271,6 +271,40 @@ test('dark-mode A4 preview keeps dates and long tags inside the page and estimat
   assert.equal(await sheets.count(), 2)
 })
 
+test('closing the full-screen resume keeps the inline A4 styles', async t => {
+  const { page, body } = await editor(t, { content: '# A4 样例\n\n初始正文' })
+  const preview = page.getByRole('article', { name: '简历预览' })
+  const sheet = preview.locator('.resume-page').first()
+  async function assertA4(paper) {
+    const styles = await paper.evaluate(element => {
+      const style = getComputedStyle(element)
+      return {
+        width: parseFloat(style.width),
+        minHeight: parseFloat(style.minHeight),
+        background: style.backgroundColor,
+        fontSize: getComputedStyle(element.querySelector('.resume-doc')).fontSize,
+      }
+    })
+    assert.ok(Math.abs(styles.width - 210 * 96 / 25.4) < 1, 'paper width remains 210mm')
+    assert.ok(Math.abs(styles.minHeight - 297 * 96 / 25.4) < 1, 'paper minimum height remains 297mm')
+    assert.equal(styles.background, 'rgb(255, 255, 255)')
+    assert.equal(styles.fontSize, '14px')
+  }
+  await assertA4(sheet)
+
+  await page.getByRole('button', { name: '全屏预览', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '全屏预览' })
+  const fullScreenSheet = page.locator('[role="dialog"] .resume-preview .resume-page').first()
+  await assertA4(fullScreenSheet)
+  await dialog.getByRole('button', { name: '关闭预览', exact: true }).click()
+  await fullScreenSheet.waitFor({ state: 'detached' })
+  await assertA4(sheet)
+
+  await body.fill('# A4 样例\n\n更新后的正文')
+  await preview.getByText('更新后的正文', { exact: true }).waitFor()
+  await assertA4(sheet)
+})
+
 test('split tables preserve the measured column widths on every sheet', async t => {
   const content = '正文段落。\n\n'.repeat(31) + '| 甲 | 乙 |\n| --- | --- |\n' +
     ('| 短 | ' + '较长的数据'.repeat(28) + ' |\n').repeat(5) +
