@@ -1,0 +1,6 @@
+# Allowlist-first ignore rules for tools
+/*
+!/.gitignore
+!/credential-contract-tests/
+!/rollback-preflight/
+!/workflow-fixture/

@@ -1,4 +1,9 @@
-.venv/
-__pycache__/
-.pytest_cache/
-*.sqlite3*
+# Allowlist-first ignore rules for ai-service
+/*
+!/.gitignore
+!/FROZEN-PREDICTIONS.md
+!/QUALITY-PRIVACY.md
+!/pyproject.toml
+!/uv.lock
+!/app/
+!/tests/

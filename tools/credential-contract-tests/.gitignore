@@ -1,0 +1,6 @@
+# Allowlist-first ignore rules for tools/credential-contract-tests
+/*
+!/.gitignore
+!/README.md
+!/pom.xml
+!/src/

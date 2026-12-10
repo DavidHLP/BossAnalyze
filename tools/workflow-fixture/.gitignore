@@ -1,1 +1,9 @@
-__pycache__/
+# Allowlist-first ignore rules for tools/workflow-fixture
+/*
+!/.gitignore
+!/Workflow.java
+!/boss.json
+!/frontend.cjs
+!/provider.py
+!/run.py
+!/test_run.py

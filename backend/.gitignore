@@ -1,0 +1,8 @@
+# Allowlist-first ignore rules for backend reactor
+/*
+!/.gitignore
+!/pom.xml
+!/analytics/
+!/api/
+!/commons/
+!/crawler/
