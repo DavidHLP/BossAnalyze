@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowReactive } from 'vue'
-import { ComputerTerminal01Icon } from '@hugeicons/core-free-icons'
-import { RiLoader4Line, RiPlayLine, RiRefreshLine } from '@remixicon/vue'
+import { RiLoader4Line, RiPlayLine, RiRefreshLine, RiTerminalBoxLine } from '@remixicon/vue'
+import { computed, onMounted, ref, shallowReactive, watch } from 'vue'
+import { useIntervalFn } from '@vueuse/core'
 import { getCompleteLogStats, getDashboardStats, getHeatMapData, getIpStatistics, triggerLogAnalysis } from '@/api/log/accesslog'
 import LogHeatmap from '@/components/dashboard/LogHeatmap.vue'
 import DistributionCard from '@/components/dashboard/DistributionCard.vue'
@@ -78,12 +78,12 @@ const peak = computed(() => heat.data?.hours.reduce<{ label: string; count: numb
 const averages = computed(() => weekdayAverages(heat.data?.hours ?? []))
 const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
 const display = (value: number | null | undefined) => value == null ? '—' : number.format(value)
-const hourLabel = (label: string) => `${label.slice(0, 10)} ${label.slice(11, 13)}:00`
+const weekdayPeak = computed(() => Math.max(0, ...(snapshot.data?.days.map(day => day.count ?? 0) ?? [])))
 const readStatus = computed(() => logReadStatus(parts))
 const metrics = computed(() => [
   { source: totals, name: '快照总访问量', value: display(totals.data?.visits), note: '快照累计访问次数' },
   { source: totals, name: '独立 IP 数', value: display(totals.data?.ips), note: '按来源 IP 去重' },
-  { source: heat, name: '热力峰值时段', value: peak.value ? hourLabel(peak.value.label) : '—', note: peak.value ? display(peak.value.count) + ' 次访问' : '全快照峰值小时' },
+  { source: heat, name: '热力峰值时段', value: peak.value ? peak.value.label.slice(11) + ':00' : '—', note: peak.value ? `${peak.value.label.slice(0, 10)} · ${display(peak.value.count)} 次访问` : '全快照峰值小时' },
   { source: geo, name: '覆盖地理区域', value: geo.data?.records.length ? display(geo.data.known) : '—', note: '已知国家 / 地区' },
 ])
 const groups = computed(() => [
@@ -94,6 +94,37 @@ const geoCount = computed(() => geo.data?.records.reduce((total, row) => total +
 function refresh() {
   void Promise.all([readSnapshot(), readTotals(), readHeat(), readGeo()])
 }
+
+const observedSnapshot = ref(false)
+const snapshotWaitExpired = ref(false)
+let expectedAfter: string | undefined
+let refreshUntil = 0
+const { pause, resume, isActive: checkingSnapshot } = useIntervalFn(async () => {
+  if (!allowed.value) {
+    pause()
+    return
+  }
+  if (Date.now() >= refreshUntil) {
+    snapshotWaitExpired.value = true
+    pause()
+    return
+  }
+  if (!document.hidden) await readSnapshot()
+}, 10_000, { immediate: false })
+watch(() => snapshot.data?.time, (time) => {
+  if (!checkingSnapshot.value || !time || (expectedAfter && time <= expectedAfter)) return
+  observedSnapshot.value = true
+  pause()
+  void Promise.all([readTotals(), readHeat(), readGeo()])
+})
+watch(receipt, (accepted) => {
+  if (!accepted || !allowed.value) return
+  expectedAfter = snapshot.data?.time
+  observedSnapshot.value = false
+  snapshotWaitExpired.value = false
+  refreshUntil = Date.now() + 120_000
+  resume()
+})
 
 const confirmation = ref(false)
 function start() {
@@ -143,7 +174,11 @@ onMounted(refresh)
         </div>
       </header>
 
-      <UiAlert v-if="allowed && receipt" role="status"><UiAlertTitle>后台分析任务已受理</UiAlertTitle><UiAlertDescription>请稍后刷新缓存查看最新快照。</UiAlertDescription></UiAlert>
+      <UiAlert v-if="allowed && (receipt || checkingSnapshot || observedSnapshot || snapshotWaitExpired)" role="status">
+        <UiAlertTitle>{{ observedSnapshot ? '已读取到更新的日志快照' : '后台分析任务已受理' }}</UiAlertTitle>
+        <UiAlertDescription v-if="checkingSnapshot">正在自动检查新快照。</UiAlertDescription>
+        <UiAlertDescription v-else-if="snapshotWaitExpired">等待期间未读取到更新。可稍后刷新缓存。</UiAlertDescription>
+      </UiAlert>
       <UiAlert v-else-if="allowed && starting" role="status"><UiAlertDescription>正在等待后台受理回执。</UiAlertDescription></UiAlert>
       <UiAlert v-else-if="allowed && unconfirmed" role="alert" variant="destructive"><UiAlertDescription>启动结果未确认。请稍后刷新缓存，避免重复触发。</UiAlertDescription></UiAlert>
       <UiAlert v-if="startError" role="alert" variant="destructive"><UiAlertDescription>{{ startError }}</UiAlertDescription></UiAlert>
@@ -156,7 +191,7 @@ onMounted(refresh)
       <dl class="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4" :aria-busy="refreshPending">
         <div v-for="metric in metrics" :key="metric.name" class="flex min-w-0 flex-col bg-card px-3 py-2">
           <dt class="text-sm font-medium text-muted-foreground">{{ metric.name }}</dt>
-          <dd class="flex min-h-8 min-w-0 flex-1 items-center [overflow-wrap:anywhere] font-semibold tabular-nums" :class="metric.source === heat ? 'text-base' : 'text-2xl'">
+          <dd class="flex min-h-8 min-w-0 flex-1 items-center [overflow-wrap:anywhere] text-2xl font-semibold tabular-nums">
             <UiSkeleton v-if="metric.source.loading && !metric.source.data && metric.source.result === null" class="h-6 w-24 max-w-full motion-reduce:animate-none" />
             <template v-else>{{ metric.value }}</template>
           </dd>
@@ -203,7 +238,7 @@ onMounted(refresh)
                     <UiTableCell>
                       <div class="flex items-center justify-end gap-2">
                         <span class="h-1 min-w-8 flex-1 overflow-hidden bg-muted" aria-hidden="true">
-                          <span class="block h-full bg-chart-1" :style="{ width: `${day.percentage ?? 0}%` }" />
+                          <span class="block h-full bg-chart-1" :style="{ width: `${visitShare(day.count ?? 0, weekdayPeak) ?? 0}%` }" />
                         </span>
                         <span class="min-w-12 text-right">{{ formatPercentage(day.percentage) }}</span>
                       </div>
@@ -212,7 +247,7 @@ onMounted(refresh)
                   </UiTableRow>
                 </UiTableBody>
               </UiTable>
-              <p class="text-xs leading-normal text-muted-foreground">占比按快照总访问量计算，横条以 100% 为满。小时均值为各星期累计访问次数 ÷ 24。</p>
+              <p class="text-xs leading-normal text-muted-foreground">占比按快照总访问量计算，横条按各星期项中的最高访问量缩放。小时均值为各星期累计访问次数 ÷ 24。</p>
             </template>
             <p v-else-if="snapshot.result === 'empty'" role="status" class="text-sm text-muted-foreground">尚未生成快照。生成后可刷新读取。</p>
             <div v-if="heat.data" class="flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-xs leading-normal">
@@ -245,21 +280,19 @@ onMounted(refresh)
               <div class="grid min-w-0 gap-3 sm:grid-cols-2">
                 <section v-for="group in groups" :key="group.name" class="min-w-0">
                   <h3 class="mb-1 text-sm font-semibold">{{ group.name }}</h3>
-                  <div class="overflow-x-auto" role="region" :aria-label="group.name + '访问排名'" tabindex="0">
-                    <ul class="min-w-max text-xs leading-normal tabular-nums">
-                      <li
-                        v-for="item in group.items.slice(0, 6)"
-                        :key="item.key"
-                        class="grid grid-cols-[minmax(max-content,1fr)_2rem_3.5rem] items-center gap-1 whitespace-nowrap"
-                      >
-                        <span>{{ item.name }}</span>
-                        <span class="h-1 overflow-hidden bg-muted" aria-hidden="true">
-                          <span class="block h-full bg-chart-1" :style="{ width: `${visitShare(item.count, geoCount) ?? 0}%` }" />
-                        </span>
-                        <span class="text-right">{{ formatPercentage(visitShare(item.count, geoCount)) }}</span>
-                      </li>
-                    </ul>
-                  </div>
+                  <ul :aria-label="group.name + '访问排名'" class="space-y-1 text-xs leading-normal tabular-nums">
+                    <li
+                      v-for="item in group.items.slice(0, 6)"
+                      :key="item.key"
+                      class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5"
+                    >
+                      <span class="min-w-0 break-words">{{ item.name }}</span>
+                      <span class="text-right">{{ formatPercentage(visitShare(item.count, geoCount)) }}</span>
+                      <span class="col-span-full h-1 overflow-hidden bg-muted" aria-hidden="true">
+                        <span class="block h-full bg-chart-1" :style="{ width: `${visitShare(item.count, geoCount) ?? 0}%` }" />
+                      </span>
+                    </li>
+                  </ul>
                 </section>
               </div>
               <div class="min-w-0 space-y-1 border-t pt-2">
@@ -302,7 +335,7 @@ onMounted(refresh)
           v-if="snapshot.data?.methods.length"
           compact
           title="HTTP 请求方法分布"
-          :icon="ComputerTerminal01Icon"
+          :icon="RiTerminalBoxLine"
           note="占比以该组所示请求次数为分母。"
           :rows="snapshot.data.methods"
         />
@@ -310,8 +343,8 @@ onMounted(refresh)
     </div>
 
     <UiDialog :open="confirmation" @update:open="confirmation = $event">
-      <UiDialogContent @interact-outside.prevent>
-        <UiDialogHeader><UiDialogTitle>手动触发日志分析？</UiDialogTitle><UiDialogDescription>这会在后台启动 Spark 日志重算。请稍后刷新缓存查看结果。</UiDialogDescription></UiDialogHeader>
+      <UiDialogContent class="sm:max-w-[400px]" @interact-outside.prevent>
+        <UiDialogHeader><UiDialogTitle>手动触发日志分析</UiDialogTitle><UiDialogDescription>这会在后台启动 Spark 日志重算。受理后将自动检查新快照，最多等待两分钟。</UiDialogDescription></UiDialogHeader>
         <UiDialogFooter>
           <UiButton variant="outline" @click="confirmation = false">取消</UiButton>
           <UiButton :disabled="!allowed || remaining > 0" @click="start">确认触发</UiButton>

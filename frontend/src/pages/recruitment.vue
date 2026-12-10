@@ -86,6 +86,23 @@ const queryFailed = computed(() => jobsState.value === 'error' || jobsState.valu
 let sheetTrigger: HTMLElement | null = null
 const page = ref(1)
 const size = ref<number>(defaultSampleSize)
+const coordinateFilter = shallowRef<{ x: number; y: number } | null>(null)
+const coordinatePage = ref(1)
+const samplePage = computed({
+  get: () => coordinateFilter.value ? coordinatePage.value : page.value,
+  set: (value: number) => {
+    if (coordinateFilter.value) coordinatePage.value = value
+    else page.value = value
+  },
+})
+watch([jobs, applied], () => { coordinateFilter.value = null })
+
+function filterSamples(point: { x: number; y: number }) {
+  coordinateFilter.value = point
+  coordinatePage.value = 1
+  sampleView.value = 'details'
+  void nextTick(() => document.getElementById('job-samples-title')?.focus())
+}
 let positionRequest = 0
 const cityOptions = computed(() => [
   { value: 'all', label: '全部城市' },
@@ -95,8 +112,16 @@ const positionOptions = computed(() => [
   { value: 'all', label: '全部职位' },
   ...positions.value.map((value) => ({ value, label: value })),
 ])
+const filteredJobs = computed(() => {
+  const point = coordinateFilter.value
+  const filter = applied.value
+  if (!point || !filter) return jobs.value
+  const x = analysisAxes.find(axis => axis.value === filter.x)
+  const y = analysisAxes.find(axis => axis.value === filter.y)
+  return x && y ? jobs.value.filter(job => job[x.key] === point.x && job[y.key] === point.y) : jobs.value
+})
 const visible = computed(() =>
-  jobs.value.slice((page.value - 1) * size.value, page.value * size.value),
+  filteredJobs.value.slice((samplePage.value - 1) * size.value, samplePage.value * size.value),
 )
 const summary = computed(() => (jobsState.value === 'ready' ? jobSummary(jobs.value) : null))
 const changed = computed(
@@ -188,7 +213,7 @@ function changeSize(value: unknown) {
   const nextSize = samplePageSizes.find((option) => option === value)
   if (nextSize === undefined || nextSize === size.value) return
   size.value = nextSize
-  page.value = 1
+  page.value = coordinatePage.value = 1
 }
 
 watch([applied, page, size], ([filter, currentPage, currentSize]) => {
@@ -352,10 +377,10 @@ onMounted(async () => {
           草稿 {{ conditionScope(draft) }} · {{ axesScope(draft) }}
         </p>
         <UiCollapsibleContent>
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div class="grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-3 gap-y-2 sm:flex sm:flex-wrap">
             <div class="flex min-w-0 items-center gap-1.5">
-              <UiFieldLabel id="recruit-city-label" for="recruit-city" class="shrink-0 text-xs text-muted-foreground">城市</UiFieldLabel>
-              <div class="min-w-0 w-36">
+              <UiFieldLabel id="recruit-city-label" for="recruit-city" class="shrink-0 self-start pt-2 text-xs text-muted-foreground">城市</UiFieldLabel>
+              <div class="w-36 min-w-0 max-sm:flex-1">
                 <OptionPicker
                   id="recruit-city"
                   :model-value="draft.city"
@@ -366,10 +391,10 @@ onMounted(async () => {
                   @update:model-value="changeDraftCity"
                 />
                 <div id="recruit-city-status" ref="cityFeedback" tabindex="-1" class="empty:sr-only">
-                  <p v-if="cityPending || (cityState === 'ready' && !cities.length)" role="status" class="mt-1 text-[11px] text-muted-foreground">
+                  <p v-if="cityPending || (cityState === 'ready' && !cities.length)" role="status" class="mt-1 text-xs text-muted-foreground">
                     {{ cityPending ? '正在加载城市选项…' : '暂无城市选项，可使用全部城市。' }}
                   </p>
-                  <p v-else-if="cityState === 'error' || cityState === 'forbidden'" role="alert" class="mt-1 text-[11px] text-destructive">
+                  <p v-else-if="cityState === 'error' || cityState === 'forbidden'" role="alert" class="mt-1 text-xs text-destructive">
                     {{ cityState === 'forbidden' ? '无权读取城市选项。' : '城市选项读取失败。' }}
                   </p>
                 </div>
@@ -383,8 +408,8 @@ onMounted(async () => {
             </div>
 
             <div class="flex min-w-0 items-center gap-1.5">
-              <UiFieldLabel id="recruit-position-label" for="recruit-position" class="shrink-0 text-xs text-muted-foreground">职位</UiFieldLabel>
-              <div class="min-w-0 w-36">
+              <UiFieldLabel id="recruit-position-label" for="recruit-position" class="shrink-0 self-start pt-2 text-xs text-muted-foreground">职位</UiFieldLabel>
+              <div class="w-36 min-w-0 max-sm:flex-1">
                 <OptionPicker
                   id="recruit-position"
                   v-model="draft.position"
@@ -394,10 +419,10 @@ onMounted(async () => {
                   described-by="recruit-position-status"
                 />
                 <div id="recruit-position-status" ref="positionFeedback" tabindex="-1" class="empty:sr-only">
-                  <p v-if="positionPending || (positionState === 'ready' && !positions.length)" role="status" class="mt-1 text-[11px] text-muted-foreground">
+                  <p v-if="positionPending || (positionState === 'ready' && !positions.length)" role="status" class="mt-1 text-xs text-muted-foreground">
                     {{ positionPending ? '正在加载职位选项…' : '当前范围暂无职位选项，可使用全部职位。' }}
                   </p>
-                  <p v-else-if="positionState === 'error' || positionState === 'forbidden'" role="alert" class="mt-1 text-[11px] text-destructive">
+                  <p v-else-if="positionState === 'error' || positionState === 'forbidden'" role="alert" class="mt-1 text-xs text-destructive">
                     {{ positionState === 'forbidden' ? '无权读取职位选项。' : '职位选项读取失败，可重试或切换城市。' }}
                   </p>
                 </div>
@@ -411,14 +436,14 @@ onMounted(async () => {
             </div>
 
             <div v-for="axis in axisFields" :key="axis.key" class="flex min-w-0 items-center gap-1.5">
-              <UiFieldLabel :for="`recruit-axis-${axis.key}`" class="shrink-0 text-xs text-muted-foreground">{{ axis.label }}</UiFieldLabel>
-              <div class="relative min-w-0 w-28">
-                <select
+              <UiFieldLabel :for="`recruit-axis-${axis.key}`" class="shrink-0 self-start pt-2 text-xs whitespace-nowrap text-muted-foreground">{{ axis.label }}</UiFieldLabel>
+              <div class="relative w-28 min-w-0 max-sm:flex-1">
+                <UiSelect
+                  class="h-8"
                   :id="`recruit-axis-${axis.key}`"
                   v-model="draft[axis.key]"
                   :disabled="queryPending || restoring"
                   aria-describedby="recruit-axis-help"
-                  class="h-8 w-full appearance-none truncate rounded-md border border-input bg-background py-1 pr-7 pl-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <option
                     v-for="option in analysisAxes"
@@ -427,15 +452,14 @@ onMounted(async () => {
                     :disabled="option.value === draft[axis.other]"
                     class="bg-popover text-popover-foreground"
                   >{{ option.label }}</option>
-                </select>
-                <RiArrowDownSLine class="pointer-events-none absolute top-2 right-2 size-4 text-muted-foreground" aria-hidden="true" />
+                </UiSelect>
               </div>
             </div>
 
-            <p id="recruit-axis-help" class="sr-only @5xl:not-sr-only @5xl:min-w-0 @5xl:flex-1 @5xl:text-right @5xl:text-[11px] @5xl:text-muted-foreground">
+            <p id="recruit-axis-help" class="col-span-full self-center text-xs text-balance text-muted-foreground sm:shrink-0">
               两轴须不同，也可选择经验折算值
             </p>
-            <div class="ml-auto flex flex-wrap items-center gap-2">
+            <div class="col-span-full flex flex-wrap items-center gap-2 sm:ml-auto">
               <UiButton type="submit" size="sm" :aria-disabled="draftPending">
                 <RiEqualizerLine aria-hidden="true" />
                 {{ queryPending ? '正在查询…' : '开始分析' }}
@@ -473,14 +497,14 @@ onMounted(async () => {
     >
       <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-3 py-1.5">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-[11px] font-medium text-muted-foreground">{{ metric.label }}</h2>
+          <h2 class="text-xs font-medium text-muted-foreground">{{ metric.label }}</h2>
           <component :is="metric.icon" class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
         </div>
         <UiSkeleton v-if="queryPending" class="mt-1 h-6 w-2/3" />
         <p v-else class="break-all font-mono text-xl font-semibold leading-7 tabular-nums">
           {{ metric.value == null ? '—' : number.format(metric.value) }}<span v-if="metric.value != null" class="text-xs font-normal">{{ metric.unit }}</span>
         </p>
-        <p class="truncate text-[10px] text-muted-foreground" :title="metric.note ?? undefined">{{ metric.note }}</p>
+        <p class="truncate text-xs text-muted-foreground" :title="metric.note ?? undefined">{{ metric.note }}</p>
       </div>
     </div>
 
@@ -497,10 +521,10 @@ onMounted(async () => {
       ><UiRadioGroupItem :value="view.value" :aria-label="view.label" class="sr-only" />{{ view.label }}</label>
     </UiRadioGroup>
 
-    <div class="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] xl:items-stretch">
+    <div class="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] xl:items-start">
       <section
         v-show="!mobile || sampleView === 'chart'"
-        class="flex min-w-0 flex-col rounded-lg border bg-card xl:h-[21.25rem] xl:overflow-hidden"
+        class="flex min-w-0 flex-col rounded-lg border bg-card xl:min-h-[21.25rem]"
         :aria-busy="queryPending"
         aria-labelledby="sample-analysis-title"
       >
@@ -510,7 +534,7 @@ onMounted(async () => {
               <RiLineChartLine class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
               <span class="truncate">{{ applied ? `${axesScope(applied)}分布` : '职位样本分析' }}</span>
             </h2>
-            <p v-if="applied" class="truncate text-[11px] text-muted-foreground" :title="conditionScope(applied)">
+            <p v-if="applied" class="truncate text-xs text-muted-foreground" :title="conditionScope(applied)">
               {{ queryFailed ? '上次查询条件' : '已应用' }} {{ conditionScope(applied) }}
             </p>
           </div>
@@ -524,11 +548,11 @@ onMounted(async () => {
         <div v-if="jobsState === 'idle'" role="status" class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center">
           <h3 class="text-sm font-medium">筛选已就绪</h3>
           <p class="max-w-md text-xs text-muted-foreground">当前使用默认筛选，可直接开始分析，也可先调整城市、职位或分析维度。</p>
-          <UiButton type="button" size="sm" :disabled="draftPending" @click="submitDraft()">
+          <UiButton type="button" variant="outline" size="sm" :disabled="draftPending" @click="submitDraft()">
             <RiLineChartLine aria-hidden="true" />
             开始分析
           </UiButton>
-          <p v-if="draftPending" class="text-[11px] text-muted-foreground">
+          <p v-if="draftPending" class="text-xs text-muted-foreground">
             {{ restoring ? '正在恢复链接中的查询条件，完成后即可开始分析。' : '正在加载职位选项，完成后即可开始分析。' }}
           </p>
         </div>
@@ -558,7 +582,7 @@ onMounted(async () => {
           <p class="max-w-md text-xs text-muted-foreground">当前条件没有返回所选维度均有效的样本，可调整城市、职位或分析维度。</p>
         </div>
         <div v-else-if="applied" class="min-h-0 flex-1 overflow-y-auto">
-          <ScatterPlot :jobs="jobs" :x="applied.x" :y="applied.y" />
+          <ScatterPlot :jobs="jobs" :x="applied.x" :y="applied.y" @select="filterSamples" />
         </div>
       </section>
 
@@ -572,9 +596,9 @@ onMounted(async () => {
           <div class="min-w-0">
             <h2 id="salary-ranking-title" ref="rankingTitle" tabindex="-1" class="flex scroll-mt-20 items-center gap-1.5 text-sm font-semibold">
               <RiTrophyLine class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
-              <span class="truncate">全局高薪职位排行</span>
+              <span class="text-balance">全局高薪职位排行</span>
             </h2>
-            <p class="truncate text-[11px] text-muted-foreground" title="全局口径，独立于上方筛选。职位至少 10 条样本入榜，推荐城市至少 5 条。">
+            <p class="text-xs text-balance text-muted-foreground" title="全局口径，独立于上方筛选。职位至少 10 条样本入榜，推荐城市至少 5 条。">
               全局口径 · 职位 ≥ 10 条 · 推荐城市 ≥ 5 条
             </p>
           </div>
@@ -585,7 +609,7 @@ onMounted(async () => {
             >
               <label
                 v-for="count in [5, 10, 20]" :key="count"
-                class="cursor-pointer rounded-sm px-1.5 py-0.5 font-mono text-[11px] has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default"
+                class="relative inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-sm px-1.5 font-mono text-xs leading-normal tabular-nums has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default"
               ><UiRadioGroupItem :value="String(count)" :aria-label="`Top ${count}`" class="sr-only" />{{ count }}</label>
             </UiRadioGroup>
             <UiButton
@@ -633,7 +657,7 @@ onMounted(async () => {
                 <UiTableCell class="max-w-40 px-2 py-0.5 font-medium">
                   <span class="flex min-w-0 items-baseline gap-1">
                     <span class="truncate" :title="row.position">{{ row.position }}</span>
-                    <span class="shrink-0 font-mono text-[10px] font-normal tabular-nums text-muted-foreground">{{ number.format(row.count) }} 条</span>
+                    <span class="shrink-0 font-mono text-xs font-normal tabular-nums text-muted-foreground">{{ number.format(row.count) }} 条</span>
                   </span>
                 </UiTableCell>
                 <UiTableCell class="px-2 py-0.5 text-right font-mono font-semibold tabular-nums text-accent-data-foreground">{{ number.format(row.average) }} K</UiTableCell>
@@ -641,7 +665,7 @@ onMounted(async () => {
                 <UiTableCell class="hidden max-w-36 px-2 py-0.5 @min-[26rem]:table-cell">
                   <span class="block truncate" :title="`${row.city || '—'}${row.citySalary == null ? '' : ' · ' + number.format(row.citySalary) + ' K'} · ${row.cityCount ?? '—'} 条`">
                     {{ row.city || '—' }}
-                    <span v-if="row.city" class="font-mono text-[10px] tabular-nums text-muted-foreground">· {{ row.citySalary == null ? '—' : number.format(row.citySalary) + ' K' }}</span>
+                    <span v-if="row.city" class="font-mono text-xs tabular-nums text-muted-foreground">· {{ row.citySalary == null ? '—' : number.format(row.citySalary) + ' K' }}</span>
                   </span>
                 </UiTableCell>
               </UiTableRow>
@@ -659,15 +683,19 @@ onMounted(async () => {
     >
       <header class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-[0.5px] border-border/70 px-3 py-2">
         <div class="flex min-w-0 items-baseline gap-2">
-          <h2 id="job-samples-title" class="shrink-0 text-sm font-semibold">职位样本明细</h2>
-          <p class="truncate text-[11px] text-muted-foreground" :title="`已应用 ${conditionScope(applied)} · 同名及相同分类码可重复`">
+          <h2 id="job-samples-title" tabindex="-1" class="shrink-0 text-sm font-semibold">职位样本明细</h2>
+          <p class="truncate text-xs text-muted-foreground" :title="`已应用 ${conditionScope(applied)} · 同名及相同分类码可重复`">
             已应用 {{ conditionScope(applied) }} · 同名及相同分类码可重复
           </p>
         </div>
-        <span class="font-mono text-[11px] tabular-nums text-muted-foreground" aria-live="polite">
-          {{ number.format((page - 1) * size + 1) }}–{{ number.format(Math.min(page * size, jobs.length)) }} / {{ number.format(jobs.length) }} 条
+        <span class="font-mono text-xs tabular-nums text-muted-foreground" aria-live="polite">
+          {{ number.format((samplePage - 1) * size + 1) }}–{{ number.format(Math.min(samplePage * size, filteredJobs.length)) }} / {{ number.format(filteredJobs.length) }} 条
         </span>
       </header>
+      <div v-if="coordinateFilter" class="flex flex-wrap items-center gap-2 border-b px-3 py-1 text-sm">
+        <p role="status">坐标筛选 · {{ axisName(applied.x) }} {{ number.format(coordinateFilter.x) }} · {{ axisName(applied.y) }} {{ number.format(coordinateFilter.y) }}</p>
+        <UiButton type="button" variant="ghost" size="sm" @click="coordinateFilter = null">显示全部样本</UiButton>
+      </div>
       <ul v-if="mobile" role="list" aria-label="当前页职位样本" class="divide-y">
         <li v-for="job in visible" :key="job.key">
           <UiButton
@@ -698,8 +726,8 @@ onMounted(async () => {
       </ul>
       <div
         v-else
-        :key="`${page}:${size}`"
-        class="min-w-0 max-h-[8rem] overflow-auto [scrollbar-gutter:stable]"
+        :key="`${samplePage}:${size}`"
+        class="min-w-0"
       >
         <UiTable class="text-xs">
           <UiTableCaption class="sr-only">招聘职位样本及薪资、学历和经验要求</UiTableCaption>
@@ -720,11 +748,11 @@ onMounted(async () => {
               <UiTableCell class="max-w-64 px-3 py-1 whitespace-nowrap">
                 <UiButton
                   variant="link"
-                  class="h-auto max-w-full justify-start truncate py-0 px-0 text-start text-xs font-medium"
+                  class="min-h-8 max-w-full justify-start truncate px-0 text-start text-xs font-medium"
                   :title="job.positionName || undefined"
                   @click="showJob(job, $event)"
                 >{{ job.positionName || '未提供职位名称' }}</UiButton>
-                <p class="truncate text-[10px] text-muted-foreground @4xl:hidden">{{ job.companyName || '未提供公司名称' }} · {{ job.cityName || '—' }}</p>
+                <p class="truncate text-xs text-muted-foreground @4xl:hidden">{{ job.companyName || '未提供公司名称' }} · {{ job.cityName || '—' }}</p>
                 <StatusBadge :tone="analysisStatusTones[job.analysisStatus]" class="mt-0.5 max-w-full whitespace-nowrap @2xl:hidden">
                   {{ analysisStatusLabels[job.analysisStatus] }}
                 </StatusBadge>
@@ -741,7 +769,7 @@ onMounted(async () => {
               </UiTableCell>
               <UiTableCell class="px-2 py-1 text-center">
                 <UiButton
-                  variant="outline" size="sm" class="h-6 px-2 text-[11px]"
+                  variant="outline" size="sm" class="min-h-8 px-2 text-xs"
                   :aria-label="`查看${job.positionName || '职位'}详情`"
                   @click="showJob(job, $event)"
                 >详情</UiButton>
@@ -752,8 +780,8 @@ onMounted(async () => {
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-border/70 px-3 py-1.5">
-        <span class="font-mono text-[11px] tabular-nums text-muted-foreground">
-          第 {{ page }} / {{ Math.max(1, Math.ceil(jobs.length / size)) }} 页
+        <span class="font-mono text-xs tabular-nums text-muted-foreground">
+          第 {{ samplePage }} / {{ Math.max(1, Math.ceil(filteredJobs.length / size)) }} 页
         </span>
         <div class="flex min-w-0 flex-wrap items-center gap-2">
           <UiRadioGroup
@@ -763,11 +791,11 @@ onMounted(async () => {
           >
             <label
               v-for="count in samplePageSizes" :key="count"
-              class="cursor-pointer rounded-sm px-2 py-0.5 font-mono text-[11px] tabular-nums has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring"
+              class="cursor-pointer rounded-sm px-2 py-0.5 font-mono text-xs tabular-nums has-[[data-state=checked]]:bg-background has-focus-visible:ring-2 has-focus-visible:ring-ring"
             ><UiRadioGroupItem :value="count" :aria-label="String(count)" class="sr-only" />{{ count }}</label>
           </UiRadioGroup>
           <UiPagination
-            v-model:page="page" :items-per-page="size" :total="jobs.length" :sibling-count="1"
+            v-model:page="samplePage" :items-per-page="size" :total="filteredJobs.length" :sibling-count="1"
             class="w-auto max-w-full" aria-label="样本分页"
           >
             <UiPaginationContent v-slot="{ items }" class="flex-wrap">

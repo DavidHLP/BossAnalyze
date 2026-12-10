@@ -138,6 +138,20 @@ export function peakVisits(hours: CountRow[]) {
   return hours.length ? hours.reduce((peak, hour) => Math.max(peak, hour.count), 0) : null
 }
 
+export function compareVisitWindows(hours: CountRow[]) {
+  const buckets = hours.slice(-48)
+  if (buckets.length < 48) return null
+  const hour = 3_600_000
+  const toTime = (label: string) => Date.parse(label.replace(' ', 'T') + ':00:00Z')
+  const start = toTime(buckets[0]!.label)
+  if (!Number.isFinite(start) || buckets.some((row, index) => toTime(row.label) !== start + index * hour)) return null
+
+  const previous = buckets.slice(0, 24)
+  const current = buckets.slice(24)
+  const total = (rows: CountRow[]) => rows.reduce((sum, row) => sum + row.count, 0)
+  return { previous, current, previousTotal: total(previous), currentTotal: total(current) }
+}
+
 export function visitShare(count: number, total: number | null | undefined) {
   return total ? (count / total) * 100 : null
 }
