@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { RiArrowRightSLine, RiRefreshLine, RiTimeLine } from '@remixicon/vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { ArrowRight01Icon, Clock01Icon, RefreshIcon } from '@hugeicons/core-free-icons'
 import { getUserRole, getUserPrivateInformation } from '@/api/auth/auth'
 import { getDashboardStats } from '@/api/log/accesslog'
 import { useSession } from '@/composables/useSession'
@@ -15,7 +14,7 @@ type State = 'loading' | 'ready' | 'error' | 'forbidden'
 const { state: session } = useSession()
 const router = useRouter()
 const shortcuts = computed(() => menuShortcuts(session.value.menus)
-  .filter(({ path }) => path !== '/console/profile' && !router.resolve({ path }).meta.placeholder))
+  .filter(({ path }) => !['/console/profile', '/console/dashboard'].includes(path) && !router.resolve({ path }).meta.placeholder))
 const workspace = [
   { path: '/resumes', title: '我的简历' },
   { path: '/recruitment', title: '招聘分析', icon: 'ChartHistogramIcon' },
@@ -31,14 +30,6 @@ const currentRole = computed(() => roleStatus(access.value?.status ?? null))
 const accessState = ref<State>('loading')
 const pending = computed(() => statsState.value === 'loading' || accessState.value === 'loading')
 const number = new Intl.NumberFormat('zh-CN')
-const shortcutDescriptions: Record<string, string> = {
-  '/console/dashboard': '受保护 API 快照',
-  '/console/logs': '访问热力与星期规律',
-  '/console/users': '查看并管理系统用户',
-  '/console/roles': '管理角色与访问授权',
-  '/console/menus': '维护菜单与路由',
-  '/console/settings': '账户入口与服务状态',
-}
 const metrics = computed(() => {
   const data = snapshot.value
   const peak = data && peakVisits(data.hours)
@@ -104,14 +95,12 @@ onMounted(loadOverview)
         <h1 id="workbench-title" class="min-w-0 break-words text-2xl font-semibold tracking-tight">
           欢迎回来<span v-if="session.user?.name">，{{ session.user.name }}</span>
         </h1>
-        <p class="text-xs text-muted-foreground">工作入口、日志概览与当前授权状态。</p>
         <UiBadge v-if="access" variant="secondary" class="max-w-full break-all font-mono">
           {{ access.name }}
         </UiBadge>
       </div>
-      <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending" :aria-busy="pending" aria-label="刷新全部" title="刷新全部" @click="refresh">
-        <HugeiconsIcon
-          :icon="RefreshIcon"
+      <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending" :aria-busy="pending" aria-label="刷新工作台概览" title="刷新工作台概览" @click="refresh">
+        <RiRefreshLine
           :class="{ 'motion-safe:animate-spin': pending }"
           aria-hidden="true"
         />
@@ -121,13 +110,14 @@ onMounted(loadOverview)
     <nav aria-label="工作空间" class="flex flex-wrap gap-2">
       <UiButton v-for="item in workspace" :key="item.path" variant="outline" size="sm" class="bg-card" as-child>
         <RouterLink :to="item.path">
-          <HugeiconsIcon :icon="menuIcon(item.path, item.icon)" class="size-4" aria-hidden="true" />
+          <component :is="menuIcon(item.path, item.icon)" class="size-4" aria-hidden="true" />
           {{ item.title }}
         </RouterLink>
       </UiButton>
     </nav>
 
     <UiCard
+      v-if="canViewDashboard"
       class="min-w-0 gap-2 py-3"
       role="region"
       aria-labelledby="overview-title"
@@ -135,23 +125,15 @@ onMounted(loadOverview)
     >
       <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
         <h2 id="overview-title" class="text-sm font-semibold">日志访问概览</h2>
-        <div v-if="canViewDashboard" class="flex flex-wrap gap-1">
-          <UiButton variant="ghost" size="icon-sm" :aria-disabled="statsState === 'loading'" :aria-busy="statsState === 'loading'" aria-label="刷新概览" title="刷新概览" @click="refreshStats">
-            <HugeiconsIcon :icon="RefreshIcon" aria-hidden="true" />
-          </UiButton>
-          <UiButton variant="secondary" size="sm" as-child>
-            <RouterLink to="/console/dashboard">
-              进入数据看板
-              <HugeiconsIcon :icon="ArrowRight01Icon" class="size-4" aria-hidden="true" />
-            </RouterLink>
-          </UiButton>
-        </div>
+        <UiButton variant="outline" size="sm" as-child>
+          <RouterLink to="/console/dashboard">
+            进入数据看板
+            <RiArrowRightSLine class="size-4" aria-hidden="true" />
+          </RouterLink>
+        </UiButton>
       </UiCardHeader>
       <UiCardContent class="px-4">
-        <p v-if="!canViewDashboard" class="border-t pt-3 text-sm text-muted-foreground">
-          当前账号未获数据看板权限，日志概览尚未开放。请联系管理员确认权限。
-        </p>
-        <p v-else-if="statsState === 'forbidden'" role="status" class="border-t pt-3 text-sm text-muted-foreground">
+        <p v-if="statsState === 'forbidden'" role="status" class="border-t pt-3 text-sm text-muted-foreground">
           当前账号无权读取日志概览，请联系管理员确认权限。
         </p>
         <UiAlert v-else-if="statsState === 'error'" variant="destructive" role="alert">
@@ -192,7 +174,7 @@ onMounted(loadOverview)
           </p>
           <div v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
             <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <HugeiconsIcon :icon="Clock01Icon" class="size-4" aria-hidden="true" />
+              <RiTimeLine class="size-4" aria-hidden="true" />
               快照时间
               <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="break-all font-mono tabular-nums">{{ snapshotTime(snapshot.generatedAt) }}</time>
             </p>
@@ -202,33 +184,26 @@ onMounted(loadOverview)
       </UiCardContent>
     </UiCard>
 
-    <section class="min-w-0 space-y-2" aria-labelledby="shortcuts-title">
+    <section v-if="shortcuts.length || !canViewDashboard" class="min-w-0 space-y-2" aria-labelledby="shortcuts-title">
       <h2 id="shortcuts-title" class="text-sm font-semibold">授权快捷入口</h2>
       <UiCard v-if="!shortcuts.length" class="gap-2 py-2">
         <UiCardContent class="px-4 text-sm text-muted-foreground">
           当前账号暂无可用的授权快捷入口。
         </UiCardContent>
       </UiCard>
-      <div v-else class="grid min-w-0 grid-cols-2 items-stretch gap-2 md:grid-cols-3 lg:grid-cols-5">
+      <div v-else class="grid min-w-0 grid-cols-2 items-stretch gap-2 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         <UiButton
           v-for="item in shortcuts"
           :key="item.path"
           variant="outline"
-          class="h-full min-h-16 min-w-0 justify-start whitespace-normal border-border bg-card p-2.5 text-left"
+          class="h-full min-h-10 min-w-0 justify-start whitespace-normal border-border bg-card p-2.5 text-left"
           as-child
         >
           <RouterLink :to="item.path">
             <span class="flex w-full min-w-0 flex-col gap-1">
               <span class="flex min-w-0 items-center gap-1.5">
-                <HugeiconsIcon :icon="menuIcon(item.path, item.icon)" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <component :is="menuIcon(item.path, item.icon)" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span class="min-w-0 truncate font-semibold">{{ item.title }}</span>
-              </span>
-              <span
-                v-if="shortcutDescriptions[item.path]"
-                :title="shortcutDescriptions[item.path]"
-                class="block w-full truncate text-xs font-normal text-muted-foreground"
-              >
-                {{ shortcutDescriptions[item.path] }}
               </span>
             </span>
           </RouterLink>
@@ -236,13 +211,15 @@ onMounted(loadOverview)
       </div>
     </section>
 
+    <p v-if="!canViewDashboard" class="text-xs text-muted-foreground">当前账号未获数据看板权限。如需访问，请联系管理员。</p>
+
     <UiCard class="min-w-0 gap-2 py-3" :aria-busy="accessState === 'loading'">
       <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
         <h2 class="text-sm font-semibold">当前角色与权限概览</h2>
-        <UiButton v-if="canViewProfile" variant="ghost" size="sm" as-child>
+        <UiButton v-if="canViewProfile" variant="outline" size="sm" as-child>
           <RouterLink to="/console/profile">
             查看权限明细
-            <HugeiconsIcon :icon="ArrowRight01Icon" class="size-4" aria-hidden="true" />
+            <RiArrowRightSLine class="size-4" aria-hidden="true" />
           </RouterLink>
         </UiButton>
       </UiCardHeader>
@@ -275,10 +252,7 @@ onMounted(loadOverview)
               <span class="mr-1 font-mono text-2xl font-semibold tabular-nums">{{ number.format(access.permissions.length) }}</span>
               项权限
             </p>
-            <p v-if="access.permissions.length" class="text-xs leading-5 text-muted-foreground">
-              已按角色授予对应菜单与操作权限。需要逐项核随时，请打开权限明细。
-            </p>
-            <p v-else role="status" class="text-sm text-muted-foreground">尚未分配权限。</p>
+            <p v-if="!access.permissions.length" role="status" class="text-sm text-muted-foreground">尚未分配权限。</p>
           </div>
         </div>
       </UiCardContent>

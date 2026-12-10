@@ -1,12 +1,6 @@
 <script setup lang="ts">
+import { RiArrowRightSLine, RiInformationLine, RiLock2Line, RiRefreshLine } from '@remixicon/vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import {
-  RefreshIcon,
-  ArrowRight01Icon,
-  InformationCircleIcon,
-  LockKeyIcon,
-} from '@hugeicons/core-free-icons'
 import { getUserBaseInfo, getUserRole, getUserPrivateInformation } from '@/api/auth/auth'
 import { getUserRoutes } from '@/api/router/router'
 import { accountSnapshot, accessSnapshot, permissionLabels, roleStatus, settingsFailure } from '@/lib/settings'
@@ -83,8 +77,7 @@ onMounted(loadOverview)
         <p class="text-xs text-muted-foreground">查看本人账号、关联角色与访问权限。</p>
       </div>
       <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending" :aria-busy="pending" aria-label="刷新个人资料" title="刷新个人资料" @click="refresh">
-        <HugeiconsIcon
-          :icon="RefreshIcon"
+        <RiRefreshLine
           :class="{ 'motion-safe:animate-spin': pending }"
           aria-hidden="true"
         />
@@ -95,7 +88,7 @@ onMounted(loadOverview)
       <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
         <h2 class="text-sm font-semibold">账号摘要与基本资料</h2>
         <UiBadge variant="secondary">
-          <HugeiconsIcon :icon="LockKeyIcon" class="size-3" aria-hidden="true" />
+          <RiLock2Line class="size-3" aria-hidden="true" />
           只读
         </UiBadge>
       </UiCardHeader>
@@ -142,7 +135,7 @@ onMounted(loadOverview)
             </dl>
           </div>
           <p class="flex gap-2 rounded-md border bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground">
-            <HugeiconsIcon :icon="InformationCircleIcon" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <RiInformationLine class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             当前页面仅支持只读查看，修改资料或密码请联系系统管理员。
           </p>
         </div>
@@ -194,9 +187,8 @@ onMounted(loadOverview)
             class="border-t pt-2"
           >
             <UiCollapsibleTrigger as-child>
-              <UiButton variant="ghost" size="sm" class="max-w-full justify-start px-0">
-                <HugeiconsIcon
-                  :icon="ArrowRight01Icon"
+              <UiButton type="button" variant="ghost" size="sm" class="max-w-full justify-start border-0 px-0">
+                <RiArrowRightSLine
                   class="size-4"
                   :class="{ 'rotate-90': permissionsOpen }"
                   aria-hidden="true"
@@ -204,13 +196,11 @@ onMounted(loadOverview)
                 权限清单<span class="sr-only">，{{ permissionsOpen ? '收起' : '展开' }}</span>
               </UiButton>
             </UiCollapsibleTrigger>
-            <span class="ml-2 text-xs text-muted-foreground">去重并按权限字符串排序</span>
             <UiCollapsibleContent>
               <p v-if="loadingLabels" role="status" class="mt-1.5 text-xs text-muted-foreground">正在匹配权限名称…</p>
               <ul
                 aria-label="个人权限明细"
-                tabindex="0"
-                class="mt-1.5 grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto rounded-md border bg-muted/50 p-2 focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-2 lg:grid-cols-3"
+                class="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
               >
                 <li
                   v-for="permission in access.permissions"

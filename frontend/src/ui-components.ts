@@ -16,6 +16,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationNext, PaginationPrevious } from '@/components/ui/pagination'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import Select from '@/components/ui/select/Select.vue'
 import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarProvider, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
@@ -77,6 +78,7 @@ const ui = {
   UiPaginationPrevious: PaginationPrevious,
   UiRadioGroup: RadioGroup,
   UiRadioGroupItem: RadioGroupItem,
+  UiSelect: Select,
   UiSeparator: Separator,
   UiSheet: Sheet,
   UiSheetContent: SheetContent,

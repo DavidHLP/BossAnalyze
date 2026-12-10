@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { RiErrorWarningLine } from '@remixicon/vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useSession } from '@/composables/useSession'
-import { AlertCircleIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/vue'
 import AuthPasswordInput from '@/components/AuthPasswordInput.vue'
 import { loginDestination, loginFailure } from '@/lib/session'
 
@@ -15,9 +14,18 @@ const password = ref('')
 const action = ref<'login' | 'restore' | null>(null)
 const pending = computed(() => action.value !== null)
 const error = ref('')
+const emailError = ref('')
+const passwordError = ref('')
 const canRestore = ref(false)
 let active = true
 let leaveCount = 0
+
+function validateEmail(event: FocusEvent) {
+  if (pending.value) return
+  const field = event.target as HTMLInputElement
+  emailError.value = field.validity.valueMissing ? '请输入邮箱地址。'
+    : field.validity.typeMismatch ? '请输入有效的邮箱地址。' : ''
+}
 
 function updateRestoreAvailability() {
   canRestore.value = Boolean(localStorage.getItem('token'))
@@ -99,13 +107,16 @@ async function submit() {
             name="email"
             type="email"
             autocomplete="username"
-            :aria-describedby="error ? 'login-error' : undefined"
+            :aria-invalid="Boolean(emailError)"
+            :aria-describedby="emailError ? 'login-email-error' : error ? 'login-error' : undefined"
+            @blur="validateEmail"
+            @input="emailError = ''"
             placeholder="请输入邮箱"
             required
-            autofocus
             :readonly="pending"
             :aria-disabled="pending"
           />
+          <UiFieldError v-if="emailError" id="login-email-error">{{ emailError }}</UiFieldError>
         </UiField>
         <UiField>
           <UiFieldLabel for="password" class="text-sm">密码</UiFieldLabel>
@@ -114,11 +125,15 @@ async function submit() {
             v-model="password"
             name="password"
             autocomplete="current-password"
-            :aria-describedby="error ? 'login-error' : undefined"
+            :aria-invalid="Boolean(passwordError)"
+            :aria-describedby="passwordError ? 'login-password-error' : error ? 'login-error' : undefined"
+            @blur="!pending && (passwordError = password ? '' : '请输入密码。')"
+            @input="passwordError = ''"
             placeholder="请输入密码"
             required
             :pending="pending"
           />
+          <UiFieldError v-if="passwordError" id="login-password-error">{{ passwordError }}</UiFieldError>
         </UiField>
         <p
           v-if="error"
@@ -126,7 +141,7 @@ async function submit() {
           role="alert"
           class="flex items-start gap-2 rounded-md bg-status-danger-surface p-3 text-sm text-status-danger-foreground"
         >
-          <HugeiconsIcon :icon="AlertCircleIcon" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <RiErrorWarningLine class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{{ error }}</span>
         </p>
         <p
@@ -144,7 +159,7 @@ async function submit() {
           会话已失效，请重新登录。
         </p>
 
-        <UiButton type="submit" size="lg" class="w-full" :aria-disabled="pending">
+        <UiButton type="submit" size="lg" class="w-full" :aria-disabled="pending" :loading="action === 'login'">
           {{ action === 'login' ? '正在登录…' : '登录' }}
         </UiButton>
         <p class="text-center text-sm text-muted-foreground">
@@ -167,6 +182,5 @@ async function submit() {
       </UiButton>
     </div>
 
-    <p class="text-center text-sm text-muted-foreground">如需系统分配账号或调整访问权限，请联系系统管理员。</p>
   </section>
 </template>

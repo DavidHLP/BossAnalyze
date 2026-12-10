@@ -16,12 +16,12 @@ const salaryBuckets = [
     <aside class="login-hero relative isolate hidden flex-col px-10 py-12 lg:flex xl:px-16 xl:py-15">
       <AppBrand class="self-start" />
       <div class="flex flex-1 flex-col justify-center gap-5 py-10">
-        <p class="mb-8 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+        <p class="mb-8 text-4xl font-semibold leading-normal tracking-tight sm:text-5xl">
           招聘数据洞察<br />与权限治理工作台
         </p>
         <section class="login-hero-panel flex flex-col gap-4 rounded-lg border p-6" aria-label="招聘薪资示意数据">
           <div class="flex items-center gap-3">
-            <RiBarChartGroupedLine class="size-5 text-chart-2" aria-hidden="true" />
+            <RiBarChartGroupedLine class="size-5 text-accent-data" aria-hidden="true" />
             <h2 class="font-semibold">招聘薪资</h2>
             <span class="ml-auto text-xs opacity-75">示意数据</span>
           </div>
@@ -35,7 +35,7 @@ const salaryBuckets = [
                 <span
                   v-for="bucket in salaryBuckets"
                   :key="bucket.label"
-                  class="min-w-0 flex-1 bg-chart-2"
+                  class="min-w-0 flex-1 bg-accent-data"
                   :style="{ height: bucket.height + '%' }"
                 />
               </div>
@@ -47,7 +47,7 @@ const salaryBuckets = [
         </section>
         <section class="login-hero-panel flex flex-wrap items-center justify-between gap-4 rounded-lg border p-6">
           <div class="flex items-start gap-3">
-            <RiShieldCheckLine class="size-5 text-chart-2" aria-hidden="true" />
+            <RiShieldCheckLine class="size-5 text-accent-data" aria-hidden="true" />
             <div class="flex flex-col gap-1">
               <h2 class="font-semibold">{{ registration ? '默认角色与访问权限' : '权限治理' }}</h2>
               <p class="text-sm opacity-75">{{ registration ? '新账号可访问默认角色授权的页面。' : '用户、角色与菜单授权' }}</p>
@@ -61,7 +61,7 @@ const salaryBuckets = [
     </aside>
 
     <div class="relative flex min-w-0 flex-col bg-card px-6 sm:px-10">
-      <header class="flex h-16 shrink-0 items-center justify-between lg:absolute lg:top-0 lg:right-8">
+      <header class="flex h-16 shrink-0 items-center justify-between lg:justify-end">
         <AppBrand class="lg:hidden" />
         <ThemeToggle />
       </header>
@@ -74,8 +74,9 @@ const salaryBuckets = [
 
 <style scoped>
 .login-hero {
-  background-color: var(--sidebar-foreground);
-  color: var(--sidebar);
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+  border-inline-end: 1px solid var(--sidebar-border);
 }
 .login-hero::before {
   content: '';
@@ -89,17 +90,10 @@ const salaryBuckets = [
   pointer-events: none;
 }
 .login-hero-panel {
-  background-color: color-mix(in oklch, var(--sidebar-foreground) 92%, var(--sidebar));
-  border-color: color-mix(in oklch, currentColor 20%, transparent);
+  background-color: var(--card);
+  border-color: var(--border);
 }
 .login-salary-plot {
   background: repeating-linear-gradient(to top, transparent 0 calc(32% - 1px), color-mix(in oklch, currentColor 15%, transparent) calc(32% - 1px) 32%);
-}
-.dark .login-hero {
-  background-color: var(--sidebar);
-  color: var(--sidebar-foreground);
-}
-.dark .login-hero-panel {
-  background-color: var(--background);
 }
 </style>
