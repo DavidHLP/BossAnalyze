@@ -1,86 +1,72 @@
-#Java
+# Inverted (allowlist-first) ignore design:
+# Ignore everything at the repository root by default, and explicitly allow
+# only canonical root files and top-level directories.
+/*
+
+# Canonical root files
+!/.cursorignore
+!/.gitignore
+!/AGENTS.md
+!/LICENSE
+!/README.md
+
+# Canonical top-level directories
+!/.github/
+!/ai-service/
+!/backend/
+!/database/
+!/deploy/
+!/docs/
+!/frontend/
+!/tools/
+
+# Defense-in-depth exclusions inside allowed subtrees
+# Local secrets and private overrides
+**/.env
+**/.env.*
+**/*application-local.yml
+**/*application-local.yaml
+**/*bootstrap-local.yml
+**/*bootstrap-local.yaml
+**/*.local
+
+# Build, dependency, test and runtime outputs
 target/
-!.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
-
-### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
-*.iws
-*.iml
-*.ipr
-
-### Eclipse ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
 build/
 !**/src/main/**/build/
 !**/src/test/**/build/
-
-### VS Code ###
-.vscode/
-
-### Mac OS ###
-.DS_Store
-
-#Vue3
-# Logs
-logs
-# Log-analysis source packages are not runtime log directories.
+logs/
 !**/src/main/java/**/logs/
 !**/src/test/java/**/logs/
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.venv/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+*.sqlite3*
+test-results/
+playwright-report/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+*.zip
 
-node_modules
+# Editor, OS and AI agent local state
 .DS_Store
-dist
-dist-ssr
-coverage
-*.local
-
-/cypress/videos/
-/cypress/screenshots/
-**application-local.yml
-
-# Editor directories and files
+.idea/
 .vscode/*
 !.vscode/extensions.json
-.idea
+*.iml
+*.ipr
+*.iws
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-*.tsbuildinfo
-
-test-results/
-playwright-report/
-
-#Cursor
-**.cursor
-
+.claude/
+.cursor/
 .windsurf/
-artifacts/
-
-*.zip

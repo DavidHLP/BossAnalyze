@@ -1,0 +1,4 @@
+# Allowlist-first ignore rules for deploy
+/*
+!/.gitignore
+!/rustfs/

@@ -1,0 +1,7 @@
+# Allowlist-first ignore rules for database
+/*
+!/.gitignore
+!/README.md
+!/boss.sql
+!/system.sql
+!/migrations/

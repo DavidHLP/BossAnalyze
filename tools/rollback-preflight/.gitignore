@@ -1,0 +1,6 @@
+# Allowlist-first ignore rules for tools/rollback-preflight
+/*
+!/.gitignore
+!/README.md
+!/preflight.py
+!/test_preflight.py

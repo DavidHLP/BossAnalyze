@@ -1,3 +1,17 @@
-node_modules
-
-*.tsbuildinfo
+# Allowlist-first ignore rules for frontend
+/*
+!/.editorconfig
+!/.gitattributes
+!/.gitignore
+!/README.md
+!/components.json
+!/index.html
+!/package.json
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
+!/tsconfig.json
+!/vite.config.ts
+!/patches/
+!/server/
+!/src/
+!/tests/

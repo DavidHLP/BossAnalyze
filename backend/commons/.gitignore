@@ -1,0 +1,5 @@
+# Allowlist-first ignore rules for backend/commons
+/*
+!/.gitignore
+!/pom.xml
+!/src/

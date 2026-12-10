@@ -1,3 +1,8 @@
-target/
-*.properties
-*.env
+# Allowlist-first ignore rules for deploy/rustfs
+/*
+!/.gitignore
+!/StorageCheck.java
+!/StorageCheckTest.java
+!/compose.yaml
+!/pom.xml
+!/run-check.sh
