@@ -255,6 +255,10 @@ test('desktop keeps the first job visible and moves focus only on explicit navig
   await page.getByRole('button', { name: '返回图表' }).click()
   assert.equal(await point.evaluate(el => el === document.activeElement), true)
   await screenshot(page, 'desktop-selected-jobs')
+  await page.setViewportSize({ width: 1279, height: 800 })
+  await page.evaluate(() => window.scrollTo(0, 0))
+  const laptopRow = await first.boundingBox()
+  assert.ok(laptopRow.y + laptopRow.height <= 800)
 })
 
 test('narrow sample tables keep column headings visible while scrolling rows', async t => {

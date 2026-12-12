@@ -372,10 +372,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="@container flex min-w-0 flex-col gap-3 xl:gap-2" aria-labelledby="recruitment-title">
+  <section class="@container flex min-w-0 flex-col gap-3 lg:gap-2" aria-labelledby="recruitment-title">
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 id="recruitment-title" class="text-2xl font-semibold tracking-tight xl:text-xl">招聘数据分析</h1>
+        <h1 id="recruitment-title" class="text-2xl font-semibold tracking-tight @min-[60rem]:text-xl">招聘数据分析</h1>
         <p class="hidden text-xs text-muted-foreground @3xl:block">比较职位样本的薪资、学历与经验分布</p>
       </div>
       <a
@@ -391,7 +391,7 @@ onMounted(async () => {
     </UiAlert>
 
     <form
-      class="min-w-0 space-y-2 rounded-lg border bg-card px-3 py-2 xl:space-y-1 xl:py-1"
+      class="min-w-0 space-y-2 rounded-lg border bg-card px-3 py-2 @min-[60rem]:space-y-1 @min-[60rem]:py-1"
       aria-label="招聘分析筛选"
       @submit.prevent="submitDraft()"
     >
@@ -527,7 +527,7 @@ onMounted(async () => {
       class="grid min-w-0 grid-cols-3 divide-x rounded-lg border bg-card"
       aria-label="已应用条件的核心指标"
     >
-      <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-2 py-1.5 sm:px-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-3 xl:py-1">
+      <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-2 py-1.5 sm:px-3 @min-[60rem]:flex @min-[60rem]:flex-wrap @min-[60rem]:items-center @min-[60rem]:gap-x-3 @min-[60rem]:py-1">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-xs font-medium text-muted-foreground">{{ metric.label }}</h2>
           <component :is="metric.icon" class="hidden size-3.5 shrink-0 text-accent-data-foreground sm:block" aria-hidden="true" />
@@ -553,10 +553,10 @@ onMounted(async () => {
       ><UiRadioGroupItem :value="view.value" :aria-label="view.label" class="sr-only" />{{ view.label }}</label>
     </UiRadioGroup>
 
-    <div class="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] xl:items-start">
+    <div class="grid min-w-0 gap-3 @min-[60rem]:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] @min-[60rem]:items-start">
       <section
         v-show="!mobile || sampleView === 'chart'"
-        class="flex min-w-0 flex-col rounded-lg border bg-card xl:h-[21.25rem]"
+        class="flex min-w-0 flex-col rounded-lg border bg-card @min-[60rem]:h-[21.25rem]"
         :aria-busy="queryPending"
         aria-labelledby="sample-analysis-title"
       >
@@ -625,7 +625,7 @@ onMounted(async () => {
       <section
         v-show="!mobile || sampleView === 'chart'"
         class="@container flex min-w-0 flex-col rounded-lg border bg-card"
-        :class="{ 'xl:h-[21.25rem]': !rankingExpanded }"
+        :class="{ '@min-[60rem]:h-[21.25rem]': !rankingExpanded }"
         aria-labelledby="salary-ranking-title"
         :aria-busy="rankingPending"
       >

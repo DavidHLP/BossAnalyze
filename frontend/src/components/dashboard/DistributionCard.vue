@@ -26,13 +26,13 @@ const number = new Intl.NumberFormat('zh-CN')
       </h2>
       <p v-if="compact" class="text-xs text-muted-foreground">{{ note }}</p>
     </UiCardHeader>
-    <UiCardContent :class="compact ? 'px-3' : 'space-y-3 px-5'">
-      <ul v-if="rows.length" :class="compact ? 'divide-y divide-border/60' : 'space-y-2'">
+    <UiCardContent :class="compact ? 'px-3 xl:flex xl:grow xl:flex-col' : 'space-y-3 px-5'">
+      <ul v-if="rows.length" :class="compact ? 'divide-y divide-border/60 xl:grid xl:grow' : 'space-y-2'">
         <li
           v-for="(row, index) in rows"
           :key="row.label"
           class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1 text-sm"
-          :class="{ 'py-1 leading-4': compact }"
+          :class="{ 'py-1 leading-4 xl:content-center': compact }"
         >
           <span class="wrap-anywhere font-medium" :class="{ 'font-mono': compact }" :title="row.detail || undefined">{{ row.label || '未知' }}</span>
           <span class="text-right font-mono tabular-nums">
