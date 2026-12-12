@@ -368,7 +368,7 @@ async function save() {
       <form
         v-else
         id="menu-panel-form"
-        class="min-h-0 flex-1 space-y-6 overflow-y-auto p-6"
+        class="min-h-0 flex-1 space-y-6 overflow-y-auto p-6 lg:space-y-4 lg:py-4"
         :aria-busy="pending"
         novalidate
         @submit.prevent="save"
@@ -383,7 +383,7 @@ async function save() {
           <UiButton type="button" variant="outline" size="sm" class="mt-2"
             :aria-disabled="pending || sessionChanged" @click="reread">重新读取菜单</UiButton>
         </UiAlert>
-        <section class="space-y-4" aria-label="菜单资料">
+        <section class="space-y-4 lg:space-y-3" aria-label="菜单资料">
           <h3 class="text-sm font-medium">菜单资料</h3>
           <p v-if="mode === 'edit'" class="text-xs leading-5 text-muted-foreground">
             上级 <span :class="{ 'font-mono tabular-nums': node?.pid != null }">{{ node?.pid ?? '顶级' }}</span>。
@@ -418,72 +418,74 @@ async function save() {
               {{ errors[field.key] }}
             </UiFieldError>
           </UiField>
-          <UiField
-            ><UiFieldLabel as="span">类型</UiFieldLabel
-            ><UiRadioGroup
-              id="menu-type"
-              v-model="draft.type"
-              aria-label="菜单类型"
-              class="flex gap-6"
-              :disabled="pending || awaitingRead"
-              :aria-invalid="Boolean(submitted && errors.type)"
-              :aria-describedby="submitted && errors.type ? 'menu-type-error' : undefined"
-            >
-              <label
-                v-for="option in [
-                  { value: 'C', label: '目录' },
-                  { value: 'M', label: '菜单' },
-                  { value: 'F', label: '操作' },
-                ]"
-                :key="option.value"
-                class="flex items-center gap-2 text-sm"
-                :title="option.value === 'F' && node?.children.length ? '请先处理子菜单，再改为操作类型' : undefined"
-                ><UiRadioGroupItem :value="option.value"
-                  :disabled="option.value === 'F' && Boolean(node?.children.length)" />{{ option.label }}</label
+          <div class="space-y-4 lg:grid lg:grid-cols-[5fr_4fr_3fr] lg:gap-4 lg:space-y-0">
+            <UiField
+              ><UiFieldLabel as="span">类型</UiFieldLabel
+              ><UiRadioGroup
+                id="menu-type"
+                v-model="draft.type"
+                aria-label="菜单类型"
+                class="flex gap-6 lg:min-h-9 lg:flex-wrap lg:gap-3"
+                :disabled="pending || awaitingRead"
+                :aria-invalid="Boolean(submitted && errors.type)"
+                :aria-describedby="submitted && errors.type ? 'menu-type-error' : undefined"
               >
-            </UiRadioGroup>
-            <p v-if="mode === 'edit' && node?.children.length" class="text-xs text-muted-foreground">
-              请先处理子菜单，再改为操作类型。
-            </p>
-            <UiFieldError v-if="submitted && errors.type" id="menu-type-error">
-              {{ errors.type }}
-            </UiFieldError></UiField
-          >
-          <UiField
-            ><UiFieldLabel as="span">状态</UiFieldLabel
-            ><UiRadioGroup
-              id="menu-status"
-              v-model="draft.status"
-              aria-label="菜单状态"
-              class="flex gap-6"
-              :disabled="pending || awaitingRead"
-              :aria-invalid="Boolean(submitted && errors.status)"
-              :aria-describedby="submitted && errors.status ? 'menu-status-error' : undefined"
-              ><label class="flex items-center gap-2 text-sm"
-                ><UiRadioGroupItem value="1" />启用</label
-              ><label class="flex items-center gap-2 text-sm"
-                ><UiRadioGroupItem value="0" />停用</label
-              ></UiRadioGroup
+                <label
+                  v-for="option in [
+                    { value: 'C', label: '目录' },
+                    { value: 'M', label: '菜单' },
+                    { value: 'F', label: '操作' },
+                  ]"
+                  :key="option.value"
+                  class="flex items-center gap-2 text-sm"
+                  :title="option.value === 'F' && node?.children.length ? '请先处理子菜单，再改为操作类型' : undefined"
+                  ><UiRadioGroupItem :value="option.value"
+                    :disabled="option.value === 'F' && Boolean(node?.children.length)" />{{ option.label }}</label
+                >
+              </UiRadioGroup>
+              <p v-if="mode === 'edit' && node?.children.length" class="text-xs text-muted-foreground">
+                请先处理子菜单，再改为操作类型。
+              </p>
+              <UiFieldError v-if="submitted && errors.type" id="menu-type-error">
+                {{ errors.type }}
+              </UiFieldError></UiField
             >
-            <UiFieldError v-if="submitted && errors.status" id="menu-status-error">
-              {{ errors.status }}
-            </UiFieldError></UiField
-          >
-          <UiField
-            ><UiFieldLabel for="menu-order">排序</UiFieldLabel
-            ><UiInput
-              id="menu-order"
-              v-model="draft.order"
-              inputmode="numeric"
-              :disabled="pending || awaitingRead"
-              :aria-invalid="Boolean((submitted || touched.order) && errors.order)"
-              :aria-describedby="(submitted || touched.order) && errors.order ? 'menu-order-error' : undefined"
-              @blur="touched.order = true"
-            />
-            <UiFieldError v-if="(submitted || touched.order) && errors.order" id="menu-order-error">
-              {{ errors.order }}
-            </UiFieldError></UiField
-          >
+            <UiField
+              ><UiFieldLabel as="span">状态</UiFieldLabel
+              ><UiRadioGroup
+                id="menu-status"
+                v-model="draft.status"
+                aria-label="菜单状态"
+                class="flex gap-6 lg:min-h-9 lg:flex-wrap lg:gap-3"
+                :disabled="pending || awaitingRead"
+                :aria-invalid="Boolean(submitted && errors.status)"
+                :aria-describedby="submitted && errors.status ? 'menu-status-error' : undefined"
+                ><label class="flex items-center gap-2 text-sm"
+                  ><UiRadioGroupItem value="1" />启用</label
+                ><label class="flex items-center gap-2 text-sm"
+                  ><UiRadioGroupItem value="0" />停用</label
+                ></UiRadioGroup
+              >
+              <UiFieldError v-if="submitted && errors.status" id="menu-status-error">
+                {{ errors.status }}
+              </UiFieldError></UiField
+            >
+            <UiField
+              ><UiFieldLabel for="menu-order">排序</UiFieldLabel
+              ><UiInput
+                id="menu-order"
+                v-model="draft.order"
+                inputmode="numeric"
+                :disabled="pending || awaitingRead"
+                :aria-invalid="Boolean((submitted || touched.order) && errors.order)"
+                :aria-describedby="(submitted || touched.order) && errors.order ? 'menu-order-error' : undefined"
+                @blur="touched.order = true"
+              />
+              <UiFieldError v-if="(submitted || touched.order) && errors.order" id="menu-order-error">
+                {{ errors.order }}
+              </UiFieldError></UiField
+            >
+          </div>
         </section>
         <component
           v-for="group in [

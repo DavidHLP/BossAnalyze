@@ -436,6 +436,7 @@ async function confirmClear() {
         v-else
         id="role-panel-form"
         class="min-h-0 flex-1 space-y-5 overflow-y-auto p-6"
+        :class="{ 'lg:flex-initial': mode !== 'grant' }"
         novalidate
         :aria-busy="pending"
         @submit.prevent="save()"
@@ -605,6 +606,7 @@ async function confirmClear() {
         <UiAlertDescription><span class="block">{{ requestFailure }}</span><span class="block">填写内容已保留。</span></UiAlertDescription>
       </UiAlert>
       <UiSheetFooter class="shrink-0 flex-row justify-end border-t-[0.5px] border-border"
+        :class="{ 'lg:mt-0': mode === 'create' || mode === 'edit' }"
         ><UiButton variant="outline" :disabled="pending" @click="close">{{
           mode === 'view' ? '关闭' : '取消'
         }}</UiButton
