@@ -186,6 +186,27 @@ test('the mobile sidebar remains tappable at depth in both themes and returns fo
   }
 })
 
+test('tablet navigation leaves the workspace full width without changing the desktop preference', async (t) => {
+  const page = await browser.newPage({ viewport: desktop })
+  t.after(() => page.close())
+  await logIn(page, undefined, undefined, '/console/users')
+  const trigger = page.getByRole('banner').getByRole('button', { name: '切换侧栏' })
+  await trigger.click()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+  await page.setViewportSize({ width: 820, height: 940 })
+  const main = page.getByRole('main')
+  await page.waitForFunction(() => document.querySelector('main')?.getBoundingClientRect().x === 0, null, { timeout: 2000 })
+  await trigger.click()
+  const drawer = page.getByRole('dialog', { name: '控制台导航' })
+  await drawer.getByRole('link', { name: '我的简历' }).click({ timeout: 2500 })
+  await page.waitForURL(origin + '/resumes')
+  await drawer.waitFor({ state: 'hidden' })
+  assert.equal(await main.evaluate(el => el === document.activeElement), true)
+  await page.setViewportSize(desktop)
+  await page.getByRole('button', { name: '切换侧栏', expanded: false }).first().waitFor()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+})
+
 test('mobile navigation focuses main, restores history, and preserves anchors and filters', async () => {
   const page = await browser.newPage({ viewport: mobile, hasTouch: true, isMobile: true })
   const atTopWithMainFocused = () => page.waitForFunction(

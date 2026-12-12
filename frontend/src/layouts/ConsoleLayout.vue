@@ -68,9 +68,9 @@ watch(() => route.path, async () => {
       @click.prevent="skipNavigation"
     >跳过导航</a>
     <AppSidebar @open-auto-focus="sidebarPath = route.path" @close-auto-focus="restoreNavigationFocus" />
-    <UiSidebarInset class="min-w-0 max-md:pt-(--console-header-height)">
-      <header class="console-header flex h-(--console-header-height) shrink-0 items-center gap-2 border-b px-4 sm:gap-3 md:px-6">
-        <UiSidebarTrigger class="-ml-1" title="切换侧栏（⌘B / Ctrl+B）" />
+    <UiSidebarInset class="min-w-0 max-lg:pt-(--console-header-height)">
+      <header class="console-header flex h-(--console-header-height) shrink-0 items-center gap-2 border-b bg-background px-4 sm:gap-3 md:px-6 lg:bg-card">
+        <UiSidebarTrigger class="-ml-1 max-lg:size-10" title="切换侧栏（⌘B / Ctrl+B）" />
         <UiBreadcrumb class="min-w-0 flex-1">
           <UiBreadcrumbList class="flex-nowrap text-sm">
             <template v-for="(item, index) in breadcrumbs" :key="index">
@@ -96,7 +96,7 @@ watch(() => route.path, async () => {
         ref="main"
         tabindex="-1"
         aria-label="主内容"
-        class="flex flex-1 flex-col gap-6 p-4 outline-none md:p-8"
+        class="flex flex-1 flex-col gap-6 p-4 outline-none md:px-6 md:py-8 xl:px-8"
         :class="{ 'focus:outline-2 focus:-outline-offset-2 focus:outline-ring': skippedNavigation }"
         @blur="skippedNavigation = false"
       >
@@ -123,7 +123,7 @@ watch(() => route.path, async () => {
   --console-header-height: calc(var(--spacing) * 14);
 }
 
-@media (width < 48rem) {
+@media (width < 64rem) {
   :root:has(.console-header) {
     scroll-padding-top: var(--console-header-height);
   }
@@ -138,7 +138,6 @@ watch(() => route.path, async () => {
     top: 0;
     inset-inline: 0;
     z-index: 20;
-    background-color: var(--background);
   }
 }
 </style>

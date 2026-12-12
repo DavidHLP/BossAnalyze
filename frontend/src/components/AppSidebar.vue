@@ -12,7 +12,7 @@ import { findMenu, navigationMenus, type MenuItem } from '@/lib/session'
 const props = withDefaults(defineProps<SidebarProps>(), { collapsible: 'icon' })
 const { state: session } = useSession()
 const router = useRouter()
-const { setOpenMobile } = useSidebar()
+const { isMobile, setOpenMobile } = useSidebar()
 const workspace: MenuItem[] = [
   { path: '/console', title: '工作台', children: [] },
   { path: '/recruitment', title: '招聘数据分析', icon: 'ChartHistogramIcon', children: [] },
@@ -43,7 +43,7 @@ const menus = computed(() => {
 
 <template>
   <UiSidebar v-bind="props">
-    <UiSidebarHeader class="h-14 justify-center border-b border-sidebar-border pr-14 md:pr-2">
+    <UiSidebarHeader class="h-14 justify-center border-b border-sidebar-border pr-14 lg:pr-2">
       <UiSidebarMenu>
         <UiSidebarMenuItem>
           <UiSidebarMenuButton as-child size="lg" class="h-10 text-sm" tooltip="BossAnalyze">
@@ -59,7 +59,7 @@ const menus = computed(() => {
       <NavMain label="系统管理" :items="menus" />
     </UiSidebarContent>
     <UiSidebarFooter class="border-t border-sidebar-border">
-      <p class="hidden items-center justify-between gap-2 px-2 text-xs text-muted-foreground md:flex group-data-[collapsible=icon]:hidden">
+      <p class="hidden items-center justify-between gap-2 px-2 text-xs text-muted-foreground lg:flex group-data-[collapsible=icon]:hidden">
         切换侧栏
         <kbd title="侧栏快捷键：Mac 按 ⌘B，其他平台按 Ctrl+B" class="rounded-sm border border-sidebar-border px-1.5 py-0.5">
           ⌘B / Ctrl+B
@@ -67,6 +67,6 @@ const menus = computed(() => {
       </p>
       <NavUser v-if="session.user" :user="session.user" />
     </UiSidebarFooter>
-    <UiSidebarRail />
+    <UiSidebarRail v-if="!isMobile" />
   </UiSidebar>
 </template>
