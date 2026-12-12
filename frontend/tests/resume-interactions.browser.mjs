@@ -808,3 +808,65 @@ test('the leave dialog can stash the draft in place and keep its unsaved note', 
   assert.equal(workspace.stashStack[0].content, draft)
   assert.equal(workspace.headCommit, resume.headCommit)
 })
+
+test('row and manual comparisons agree and reveal the first change without trailing page overflow', async t => {
+  const { page, resource } = await editor(t)
+  const prefix = '共同内容\n'.repeat(120)
+  await page.route('**' + resource + '/version/history', route => route.fulfill({
+    json: { code: 200, data: [
+      { id: 'new', branch: 'work', content: prefix + '新稿', commitTime: '2026-11-29T22:17:00Z' },
+      { id: 'old', branch: 'main', content: prefix + '旧稿', commitTime: '2026-11-29T16:17:00Z' },
+    ] },
+  }))
+  await page.getByRole('link', { name: '版本历史' }).click()
+  const rows = page.getByRole('region', { name: '版本记录' })
+  const compare = rows.getByRole('button', { name: '比较', exact: true })
+  await compare.first().click()
+  await compare.last().click()
+  const form = page.getByRole('form', { name: '比较版本' })
+  for (const manual of [false, true]) {
+    if (manual) {
+      await form.getByLabel('版本 A').selectOption('old')
+      await form.getByLabel('版本 B').selectOption('new')
+    }
+    await form.getByRole('button', { name: '比较', exact: true }).click()
+    const diff = form.getByRole('list', { name: '逐行正文差异' })
+    await diff.waitFor()
+    assert.match(await diff.innerText(), /旧稿[\s\S]*新稿/)
+    assert.match(await diff.getByText('新稿', { exact: true }).locator('..').textContent(), /新增/)
+    assert.ok(await diff.evaluate(el => el.scrollTop > 0 && el.clientWidth > 600))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight < 1800))
+  }
+})
+
+test('tablet editing uses one pane and phone reading keeps A4 at actual size with local panning', async t => {
+  const { page } = await editor(t, { mobile: true })
+  for (const width of [768, 820, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const workspace = page.getByRole('group', { name: '简历工作区' })
+    await workspace.getByRole('button', { name: '预览' }).click()
+    assert.equal(await page.getByRole('textbox', { name: '简历正文' }).count(), 0)
+  }
+  await page.getByRole('button', { name: '全屏预览', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '全屏预览' })
+  const viewport = dialog.getByRole('region', { name: '简历页面' })
+  const sheet = viewport.locator('.resume-preview .resume-page').first()
+  const width = () => sheet.evaluate(el => el.getBoundingClientRect().width)
+  assert.ok(Math.abs(await width() - 794) < 2)
+  await dialog.getByRole('button', { name: '放大 125%' }).click()
+  assert.ok(await width() > 980)
+  assert.ok(await viewport.evaluate(el => { el.scrollLeft = 200; return el.scrollLeft === 200 }))
+  await dialog.getByRole('button', { name: '适宽' }).click()
+  assert.ok(await width() <= 390)
+  assert.ok(await viewport.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+})
+
+test('mobile history opened from the list returns to the list with an explicit edit link', async t => {
+  const { page, path, resume } = await editor(t, { mobile: true })
+  await page.getByRole('link', { name: '我的简历' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: resume.title })
+  await row.getByRole('link', { name: '版本历史' }).click()
+  await page.getByRole('link', { name: '返回列表' }).click()
+  await row.getByRole('link', { name: '编辑', exact: true }).click()
+  await page.waitForURL(path + '/edit')
+})

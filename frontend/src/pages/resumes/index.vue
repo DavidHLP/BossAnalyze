@@ -286,9 +286,9 @@ async function confirm() {
           <UiTable class="table-fixed text-sm [&_tbody_tr]:h-12 [&_td]:px-1 [&_td]:py-0 [&_th]:h-8 [&_th]:px-1 [&_th]:py-0">
             <UiTableCaption class="sr-only">我的简历</UiTableCaption>
             <UiTableHeader><UiTableRow class="h-8 bg-muted/50 hover:bg-muted/50">
-              <UiTableHead class="w-[26%]">简历标题</UiTableHead><UiTableHead class="w-[12%]">当前版本线</UiTableHead>
+              <UiTableHead class="w-[22%]">简历标题</UiTableHead><UiTableHead class="w-[12%]">当前版本线</UiTableHead>
               <UiTableHead class="w-[12%]">当前版本</UiTableHead><UiTableHead class="w-[9%] text-right">版本线数</UiTableHead>
-              <UiTableHead class="w-[16%] text-right">最近更新时间</UiTableHead><UiTableHead class="w-[25%] text-right">操作</UiTableHead>
+              <UiTableHead class="w-[16%] text-right">最近更新时间</UiTableHead><UiTableHead class="w-[29%] text-right">操作</UiTableHead>
             </UiTableRow></UiTableHeader>
             <UiTableBody>
               <UiTableRow v-for="item in results" :key="item.id">
@@ -305,7 +305,8 @@ async function confirm() {
                 <UiTableCell class="text-right tabular-nums text-muted-foreground"><time :datetime="item.updatedAt === undefined ? undefined : String(item.updatedAt)" :title="resumeTime(item.updatedAt ?? item.createdAt)">{{ compactResumeTime(item.updatedAt ?? item.createdAt) }}</time></UiTableCell>
                 <UiTableCell>
                   <div class="flex items-center justify-end gap-1">
-                    <UiButton as-child variant="outline" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions'">版本历史</RouterLink></UiButton>
+                    <UiButton as-child variant="outline" size="sm"><RouterLink :to="'/resumes/' + item.id + '/edit'">编辑</RouterLink></UiButton>
+                    <UiButton as-child variant="ghost" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions?from=list'">版本历史</RouterLink></UiButton>
                     <UiDropdownMenu>
                       <UiDropdownMenuTrigger as-child>
                         <UiButton variant="ghost" size="sm" :disabled="writeDisabled" :aria-label="'更多操作：' + item.title"
@@ -333,7 +334,8 @@ async function confirm() {
               <time class="tabular-nums" :datetime="item.updatedAt === undefined ? undefined : String(item.updatedAt)" :title="resumeTime(item.updatedAt ?? item.createdAt)">{{ compactResumeTime(item.updatedAt ?? item.createdAt) }}</time>
             </p>
             <div class="flex flex-wrap items-center gap-1">
-              <UiButton as-child variant="outline" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions'">版本历史</RouterLink></UiButton>
+              <UiButton as-child variant="outline" size="sm"><RouterLink :to="'/resumes/' + item.id + '/edit'">编辑</RouterLink></UiButton>
+              <UiButton as-child variant="ghost" size="sm"><RouterLink :to="'/resumes/' + item.id + '/versions?from=list'">版本历史</RouterLink></UiButton>
               <UiDropdownMenu>
                 <UiDropdownMenuTrigger as-child>
                   <UiButton variant="ghost" size="sm" :disabled="writeDisabled" :aria-label="'更多操作：' + item.title"
