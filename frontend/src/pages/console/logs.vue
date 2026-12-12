@@ -97,7 +97,8 @@ function refresh() {
 
 const observedSnapshot = ref(false)
 const snapshotWaitExpired = ref(false)
-// A fresh request can start with no snapshot (null). A restored receipt has an unknown baseline.
+// Only a confirmed empty cache has a null baseline. Failed reads and restored receipts are unknown.
+let refreshOnBaseline = false
 let expectedAfter: string | null | undefined
 let refreshUntil = 0
 const { pause, resume, isActive: checkingSnapshot } = useIntervalFn(async () => {
@@ -114,10 +115,14 @@ const { pause, resume, isActive: checkingSnapshot } = useIntervalFn(async () => 
 }, 10_000, { immediate: false })
 watch(() => snapshot.data?.time, (time) => {
   if (!checkingSnapshot.value || !time) return
-  if (expectedAfter === undefined) expectedAfter = time
-  if (expectedAfter !== null && time <= expectedAfter) return
-  observedSnapshot.value = true
-  pause()
+  if (expectedAfter === undefined) {
+    expectedAfter = time
+    if (!refreshOnBaseline) return
+  } else {
+    if (expectedAfter !== null && time <= expectedAfter) return
+    observedSnapshot.value = true
+    pause()
+  }
   void Promise.all([readTotals(), readHeat(), readGeo()])
 })
 const confirmation = ref(false)
@@ -129,7 +134,8 @@ watch(trigger.status, (status, previous) => {
   snapshotWaitExpired.value = false
   if (status !== 'accepted') return
   const freshRequest = previous === 'pending' && !snapshot.loading
-  expectedAfter = snapshot.data?.time ?? (freshRequest ? null : undefined)
+  refreshOnBaseline = freshRequest && snapshot.result === 'error'
+  expectedAfter = snapshot.data?.time ?? (freshRequest && snapshot.result === 'empty' ? null : undefined)
   refreshUntil = Date.now() + 120_000
   resume()
 })

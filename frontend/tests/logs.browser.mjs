@@ -131,6 +131,43 @@ test('空缓存中新触发的分析收到首份快照后刷新访问概览', as
   await page.getByRole('region', { name: '快照指标' }).getByText('42', { exact: true }).waitFor()
 })
 
+test('触发前读取失败时首份快照只恢复概览，继续等待更晚的快照', async t => {
+  let time = null
+  const { page } = await logsSession(t, {
+    async configure(context) {
+      await context.route(triggerRoute, route => {
+        time = '2026-11-20T10:00:00.000Z'
+        return route.fulfill({ status: 200, contentType: 'text/plain', body: '分析任务已触发' })
+      })
+      await context.route('**/logs/dashboard/stats', route => time
+        ? route.fulfill({ json: { code: 200, data: {
+          generatedAt: time,
+          overview: { totalVisits: 42 },
+          weekdayStatistics: { weekdayStats: {} },
+        } } })
+        : route.fulfill({ status: 503, json: { code: 503 } }))
+      await context.route('**/logs/stats', route => route.fulfill({
+        json: { code: 200, data: { totalVisits: time ? 42 : 13, uniqueIps: 6 } },
+      }))
+    },
+  })
+  const metrics = page.getByRole('region', { name: '快照指标' })
+  const updated = metrics.getByText('已读取到更新的日志快照')
+  await page.getByRole('button', { name: '重试读取星期规律' }).waitFor()
+  await metrics.getByText('13', { exact: true }).waitFor()
+  await page.clock.install()
+  await trigger(page).click()
+  await confirm(page).click()
+  await receipt(page).waitFor()
+  await page.clock.fastForward(10_001)
+  await metrics.getByText('42', { exact: true }).waitFor({ timeout: 3000 })
+  assert.equal(await updated.count(), 0)
+  assert.ok(await metrics.getByText('正在自动检查新快照。').isVisible())
+  time = '2026-11-20T10:01:00.000Z'
+  await page.clock.fastForward(10_001)
+  await updated.waitFor({ timeout: 3000 })
+})
+
 test('读取日志区分初次延迟、同一快照、读取失败、空缓存与真零', async t => {
   const time = '2026-11-20T10:00:00.000Z'
   let phase = 'sample'

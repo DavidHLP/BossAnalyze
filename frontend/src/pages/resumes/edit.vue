@@ -89,9 +89,10 @@ const scrollPositions = { form: 0, markdown: 0 }
 watch(editorMode, (_, previous) => {
   scrollPositions[previous] = editorPane.value?.scrollTop ?? 0
 })
-watch(editorMode, current => {
-  if (editorPane.value) editorPane.value.scrollTop = scrollPositions[current]
-}, { flush: 'post' })
+// The autosizing textarea gets its initial v-model value during mount.
+function restoreEditorScroll() {
+  if (editorPane.value) editorPane.value.scrollTop = scrollPositions[editorMode.value]
+}
 watch([id, account], () => {
   scrollPositions.form = scrollPositions.markdown = 0
 })
@@ -1048,8 +1049,8 @@ onUnmounted(() => {
             <UiButton size="sm" variant="ghost" @click="assetsOpen = true">插入图片</UiButton>
           </fieldset>
           <div ref="editorPane" role="region" aria-label="编辑区" tabindex="0" class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
-            <ResumeForm v-if="editorMode === 'form'" v-model="markdown" :disabled="Boolean(pendingAction || localDraft)" />
-            <UiField v-else class="p-3">
+            <ResumeForm v-if="editorMode === 'form'" v-model="markdown" @vue:mounted="restoreEditorScroll" :disabled="Boolean(pendingAction || localDraft)" />
+            <UiField v-else class="p-3" @vue:mounted="restoreEditorScroll">
               <UiFieldLabel for="resume-markdown" class="sr-only">简历正文</UiFieldLabel>
               <UiTextarea id="resume-markdown" v-model="markdown" class="min-h-[20rem] font-mono leading-relaxed" :readonly="Boolean(pendingAction || localDraft)" spellcheck="false" @focus="rememberDraftFocus" />
             </UiField>
