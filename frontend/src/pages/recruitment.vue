@@ -81,7 +81,14 @@ const queryPending = computed(() => jobsState.value === 'loading')
 const cityPending = computed(() => cityState.value === 'idle' || cityState.value === 'loading')
 const positionPending = computed(() => positionState.value === 'idle' || positionState.value === 'loading')
 const rankingPending = computed(() => rankingState.value === 'idle' || rankingState.value === 'loading')
-const draftPending = computed(() => queryPending.value || restoring.value || positionPending.value)
+const preparing = computed(() => {
+  if (restoring.value) return '正在恢复链接中的查询条件…'
+  if (cityPending.value && positionPending.value) return '正在加载城市和职位选项…'
+  if (cityPending.value) return '正在加载城市选项…'
+  if (positionPending.value) return '正在加载职位选项…'
+  return ''
+})
+const draftPending = computed(() => queryPending.value || !!preparing.value)
 const queryFailed = computed(() => jobsState.value === 'error' || jobsState.value === 'forbidden')
 let sheetTrigger: HTMLElement | null = null
 const page = ref(1)
@@ -141,19 +148,19 @@ const metrics = computed(() => {
   const data = summary.value
   return [
     {
-      label: '返回样本总数',
+      label: '样本数',
       value: data?.count,
-      note: '二维查询返回的全部样本',
+      note: '本次查询全部样本',
       icon: RiBriefcaseLine,
     },
     {
-      label: '去重公司数',
+      label: '公司数',
       value: data?.companies,
-      note: '按非空公司名称去重',
+      note: '非空公司名去重',
       icon: RiBuilding2Line,
     },
     {
-      label: '有效薪资均值',
+      label: '平均薪资',
       value: data?.average,
       unit: 'K',
       note: data && `${number.format(data.salaryCount)} / ${number.format(data.count)} 条有效薪资`,
@@ -377,10 +384,10 @@ onMounted(async () => {
           草稿 {{ conditionScope(draft) }} · {{ axesScope(draft) }}
         </p>
         <UiCollapsibleContent>
-          <div class="grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-3 gap-y-2 sm:flex sm:flex-wrap">
+          <div class="grid grid-cols-2 items-start gap-x-3 gap-y-2 @3xl:grid-cols-4">
             <div class="flex min-w-0 items-center gap-1.5">
               <UiFieldLabel id="recruit-city-label" for="recruit-city" class="shrink-0 self-start pt-2 text-xs text-muted-foreground">城市</UiFieldLabel>
-              <div class="w-36 min-w-0 max-sm:flex-1">
+              <div class="min-w-0 flex-1">
                 <OptionPicker
                   id="recruit-city"
                   :model-value="draft.city"
@@ -390,7 +397,7 @@ onMounted(async () => {
                   described-by="recruit-city-status"
                   @update:model-value="changeDraftCity"
                 />
-                <div id="recruit-city-status" ref="cityFeedback" tabindex="-1" class="empty:sr-only">
+                <div id="recruit-city-status" ref="cityFeedback" tabindex="-1" class="empty:sr-only" :class="{ 'sr-only': cityPending }">
                   <p v-if="cityPending || (cityState === 'ready' && !cities.length)" role="status" class="mt-1 text-xs text-muted-foreground">
                     {{ cityPending ? '正在加载城市选项…' : '暂无城市选项，可使用全部城市。' }}
                   </p>
@@ -409,7 +416,7 @@ onMounted(async () => {
 
             <div class="flex min-w-0 items-center gap-1.5">
               <UiFieldLabel id="recruit-position-label" for="recruit-position" class="shrink-0 self-start pt-2 text-xs text-muted-foreground">职位</UiFieldLabel>
-              <div class="w-36 min-w-0 max-sm:flex-1">
+              <div class="min-w-0 flex-1">
                 <OptionPicker
                   id="recruit-position"
                   v-model="draft.position"
@@ -418,7 +425,7 @@ onMounted(async () => {
                   :disabled="positionPending || queryPending || restoring"
                   described-by="recruit-position-status"
                 />
-                <div id="recruit-position-status" ref="positionFeedback" tabindex="-1" class="empty:sr-only">
+                <div id="recruit-position-status" ref="positionFeedback" tabindex="-1" class="empty:sr-only" :class="{ 'sr-only': positionPending }">
                   <p v-if="positionPending || (positionState === 'ready' && !positions.length)" role="status" class="mt-1 text-xs text-muted-foreground">
                     {{ positionPending ? '正在加载职位选项…' : '当前范围暂无职位选项，可使用全部职位。' }}
                   </p>
@@ -437,7 +444,7 @@ onMounted(async () => {
 
             <div v-for="axis in axisFields" :key="axis.key" class="flex min-w-0 items-center gap-1.5">
               <UiFieldLabel :for="`recruit-axis-${axis.key}`" class="shrink-0 self-start pt-2 text-xs whitespace-nowrap text-muted-foreground">{{ axis.label }}</UiFieldLabel>
-              <div class="relative w-28 min-w-0 max-sm:flex-1">
+              <div class="relative min-w-0 flex-1">
                 <UiSelect
                   class="h-8"
                   :id="`recruit-axis-${axis.key}`"
@@ -455,23 +462,25 @@ onMounted(async () => {
                 </UiSelect>
               </div>
             </div>
-
-            <p id="recruit-axis-help" class="col-span-full self-center text-xs text-balance text-muted-foreground sm:shrink-0">
-              两轴须不同，也可选择经验折算值
-            </p>
-            <div class="col-span-full flex flex-wrap items-center gap-2 sm:ml-auto">
-              <UiButton type="submit" size="sm" :aria-disabled="draftPending">
-                <RiEqualizerLine aria-hidden="true" />
-                {{ queryPending ? '正在查询…' : '开始分析' }}
-              </UiButton>
-              <UiButton
-                type="button" variant="outline" size="sm" :aria-disabled="queryPending || restoring"
-                @click="resetDraft"
-              >重置草稿</UiButton>
-            </div>
           </div>
         </UiCollapsibleContent>
       </UiCollapsible>
+
+      <div class="grid items-center gap-2 @md:grid-cols-[1fr_auto]">
+        <p id="recruit-axis-help" class="text-xs text-muted-foreground">
+          {{ applied && preparing ? preparing : '两轴须不同，也可选择经验折算值' }}
+        </p>
+        <div class="flex items-center gap-2">
+          <UiButton type="submit" size="sm" class="min-w-28" :aria-disabled="draftPending">
+            <RiEqualizerLine aria-hidden="true" />
+            {{ queryPending ? '正在查询…' : '开始分析' }}
+          </UiButton>
+          <UiButton
+            type="button" variant="outline" size="sm" :aria-disabled="queryPending || restoring"
+            @click="resetDraft"
+          >重置草稿</UiButton>
+        </div>
+      </div>
 
       <p v-if="formError" ref="formFeedback" tabindex="-1" role="alert" class="text-sm text-destructive">
         {{ formError }}
@@ -495,16 +504,16 @@ onMounted(async () => {
       class="grid min-w-0 grid-cols-3 divide-x rounded-lg border bg-card"
       aria-label="已应用条件的核心指标"
     >
-      <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-3 py-1.5">
+      <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-2 py-1.5 sm:px-3">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-xs font-medium text-muted-foreground">{{ metric.label }}</h2>
-          <component :is="metric.icon" class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
+          <component :is="metric.icon" class="hidden size-3.5 shrink-0 text-accent-data-foreground sm:block" aria-hidden="true" />
         </div>
         <UiSkeleton v-if="queryPending" class="mt-1 h-6 w-2/3" />
         <p v-else class="break-all font-mono text-xl font-semibold leading-7 tabular-nums">
           {{ metric.value == null ? '—' : number.format(metric.value) }}<span v-if="metric.value != null" class="text-xs font-normal">{{ metric.unit }}</span>
         </p>
-        <p class="truncate text-xs text-muted-foreground" :title="metric.note ?? undefined">{{ metric.note }}</p>
+        <p class="wrap-anywhere text-xs leading-5 text-muted-foreground">{{ metric.note }}</p>
       </div>
     </div>
 
@@ -546,15 +555,11 @@ onMounted(async () => {
           >清除并重新查询</UiButton>
         </header>
         <div v-if="jobsState === 'idle'" role="status" class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center">
-          <h3 class="text-sm font-medium">筛选已就绪</h3>
-          <p class="max-w-md text-xs text-muted-foreground">当前使用默认筛选，可直接开始分析，也可先调整城市、职位或分析维度。</p>
-          <UiButton type="button" variant="outline" size="sm" :disabled="draftPending" @click="submitDraft()">
-            <RiLineChartLine aria-hidden="true" />
-            开始分析
-          </UiButton>
-          <p v-if="draftPending" class="text-xs text-muted-foreground">
-            {{ restoring ? '正在恢复链接中的查询条件，完成后即可开始分析。' : '正在加载职位选项，完成后即可开始分析。' }}
-          </p>
+          <p v-if="preparing" class="text-sm text-muted-foreground">{{ preparing }}</p>
+          <template v-else>
+            <h3 v-if="cityState === 'ready' && positionState === 'ready'" class="text-sm font-medium">筛选已就绪</h3>
+            <p class="max-w-md text-xs text-muted-foreground">分析后可查看所选维度的分布，选择图中坐标可核对对应职位样本。</p>
+          </template>
         </div>
         <div v-else-if="queryPending" role="status" class="min-h-0 flex-1 space-y-2 p-3">
           <p class="text-xs text-muted-foreground">正在读取并分析职位样本…</p>
@@ -638,7 +643,7 @@ onMounted(async () => {
         </div>
         <div
           v-else role="region" aria-label="排行结果" tabindex="0"
-          class="min-h-0 flex-1 overflow-auto"
+          class="min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible"
         >
           <UiTable class="text-xs">
             <UiTableCaption class="sr-only">按样本平均薪资排序的高薪职位，单位 K</UiTableCaption>
@@ -727,7 +732,8 @@ onMounted(async () => {
       <div
         v-else
         :key="`${samplePage}:${size}`"
-        class="min-w-0"
+        role="region" aria-label="当前页职位样本" tabindex="0"
+        class="max-h-[60dvh] min-w-0 overflow-auto scroll-pt-8 [&>[data-slot=table-container]]:overflow-visible"
       >
         <UiTable class="text-xs">
           <UiTableCaption class="sr-only">招聘职位样本及薪资、学历和经验要求</UiTableCaption>

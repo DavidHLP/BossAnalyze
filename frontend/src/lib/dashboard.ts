@@ -4,6 +4,14 @@ export interface CountRow {
   detail?: string
 }
 
+export function internalNetwork(label: string) {
+  return /^(局域网|内网|内部网络|本地网络|私有网络|LAN|Local Network|Private Network)$/i.test(label.trim())
+}
+
+export function knownRegion(label: string) {
+  return !internalNetwork(label) && !/^(未知.*|未定位|未识别|其他|unknown|n\/a|null|-+|—|)$/i.test(label.trim())
+}
+
 export interface DashboardSnapshot {
   generatedAt: string
   visits: number
@@ -12,6 +20,7 @@ export interface DashboardSnapshot {
   pages: CountRow[]
   browsers: CountRow[]
   countries: CountRow[]
+  otherSources: CountRow[]
   methods: CountRow[]
 }
 
@@ -103,6 +112,10 @@ export function dashboardSnapshot(value: unknown): DashboardSnapshot | null {
     .sort((a, b) => b.count - a.count)
     .slice(0, 10)
 
+  const sources = distribution(
+    object(value.geoStats) ? value.geoStats.countryStats ?? {} : {},
+    (label, item) => ({ label, count: count(item.visits) }),
+  )
   return {
     generatedAt,
     visits,
@@ -110,10 +123,8 @@ export function dashboardSnapshot(value: unknown): DashboardSnapshot | null {
     hours,
     pages,
     browsers: distribution(value.deviceStats.browsers ?? {}),
-    countries: distribution(
-      object(value.geoStats) ? value.geoStats.countryStats ?? {} : {},
-      (label, item) => ({ label, count: count(item.visits) }),
-    ),
+    countries: sources.filter(row => knownRegion(row.label)),
+    otherSources: sources.filter(row => !knownRegion(row.label)),
     methods: httpMethodDistribution(value.httpMethodStatistics),
   }
 }

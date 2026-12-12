@@ -53,6 +53,9 @@ test('the trend renders the previous hourly average only when both windows are c
     return renderToString(app)
   }
   const complete = await render(hours)
+  assert.match(complete, /占图内峰值 100\.0%（3 次）/)
+  assert.match(complete, /小时记录未标注时区/)
+  assert.match(complete, /2026-10-31 00:00 至 2026-10-31 23:00/)
   assert.match(complete, /前 24 小时均值 6 次 \/ 小时/)
   assert.match(complete, /style="height:50%;"/)
   assert.match(complete, /style="bottom:100%;"/)
@@ -191,17 +194,37 @@ test('extended log status reflects every requested section, including denied rea
   assert.equal(status('forbidden', 'forbidden', 'forbidden', 'forbidden'), '日志分项读取均被拒绝（403）')
 })
 
+test('internal traffic is listed separately and never increases geographic coverage', () => {
+  const data = ipDistribution({ ipStats: {
+    a: { countryName: '局域网', count: 30 },
+    b: { countryName: '', isLocal: true, count: 10 },
+    c: { countryName: 'Unknown', count: 5 },
+    d: { countryName: '中国', count: 55 },
+  } })
+  const snapshot = dashboardSnapshot({
+    ...fixture,
+    geoStats: { countryStats: { 局域网: { visits: 30 }, 中国: { visits: 55 }, 未知: { visits: 5 } } },
+  })
+  assert.deepEqual(snapshot.countries, [{ label: '中国', count: 55 }])
+  assert.deepEqual(snapshot.otherSources, [{ label: '局域网', count: 30 }, { label: '未知', count: 5 }])
+  assert.equal(data.known, 1)
+  assert.equal(data.internalVisits, 40)
+  assert.deepEqual(data.countries.map(row => row.name), ['中国', 'Unknown'])
+  assert.equal(data.records.reduce((sum, row) => sum + row.count, 0), 100)
+})
+
 test('IP counts group cities within each country and retain province and network metadata', () => {
   const data = ipDistribution({ ipStats: {
     '203.0.113.1': { countryName: '美国', city: '波特兰', region: '俄勒冈州', isLocal: false, count: 5 },
     '203.0.113.2': { countryName: ' 美国 ', city: '波特兰', count: 4 },
-    '198.51.100.1': { countryName: '澳大利亚', city: '波特兰', province: '维多利亚州', isLocal: true, count: 3 },
+    '198.51.100.1': { countryName: '澳大利亚', city: '波特兰', province: '维多利亚州', isLocal: false, count: 3 },
+    '10.0.0.1': { countryName: '局域网', isLocal: true, count: 2 },
   } })
   const namedCounts = rows => rows.map(({ name, count }) => [name, count])
   assert.deepEqual(namedCounts(data.cities), [['波特兰（美国）', 9], ['波特兰（澳大利亚）', 3]])
   assert.deepEqual(namedCounts(data.countries), [['美国', 9], ['澳大利亚', 3]])
   assert.deepEqual(data.records.map(({ province, isLocal }) => [province, isLocal]), [
-    ['俄勒冈州', false], [null, null], ['维多利亚州', true],
+    ['俄勒冈州', false], [null, null], ['维多利亚州', false], [null, true],
   ])
 })
 

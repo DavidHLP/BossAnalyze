@@ -1,4 +1,4 @@
-import { parseSnapshotTime } from './dashboard.ts'
+import { internalNetwork, knownRegion, parseSnapshotTime } from './dashboard.ts'
 
 export type LogReadResult = 'updated' | 'unchanged' | 'empty' | 'error' | 'forbidden' | null
 
@@ -67,7 +67,7 @@ export function ipDistribution(value: unknown) {
   type Group = { key: string; name: string; count: number }
   const countries = new Map<string, Group>()
   const cities = new Map<string, Group>()
-  const known = new Set<string>()
+  let internalVisits: number | null = null
   function add(map: Map<string, Group>, key: string, name: string, count: number) {
     const group = map.get(key)
     if (group) group.count += count
@@ -78,15 +78,22 @@ export function ipDistribution(value: unknown) {
     const count = amount(item.count)
     const country = text(item.countryName) ?? '未知'
     const city = text(item.city) ?? '未知'
-    if (country !== '未知') known.add(country)
-    add(countries, country, country, count)
-    add(cities, JSON.stringify([country, city]), `${city}（${country}）`, count)
-    return { ip, country, city, count, province: text(item.province) ?? text(item.region), isLocal: flag(item.isLocal) }
+    const isLocal = flag(item.isLocal)
+    const internal = isLocal === true || internalNetwork(country)
+    return { ip, country, city, count, province: text(item.province) ?? text(item.region), isLocal, internal }
   }).sort((a, b) => b.count - a.count)
+  for (const { internal, count, country, city } of records) {
+    if (internal) {
+      internalVisits = (internalVisits ?? 0) + count
+    } else {
+      add(countries, country, country, count)
+      add(cities, JSON.stringify([country, city]), `${city}（${country}）`, count)
+    }
+  }
   function top(map: Map<string, Group>) {
     return [...map.values()].sort((a, b) => b.count - a.count)
   }
-  return { records, countries: top(countries), cities: top(cities), known: known.size }
+  return { records, countries: top(countries), cities: top(cities), internalVisits, known: [...countries.keys()].filter(knownRegion).length }
 }
 
 export const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
