@@ -13,9 +13,15 @@ import { resumeHasMath, resumePreview } from '@/lib/resumes'
 import ResumeLayoutNode from '@/components/resumes/ResumeLayoutNode.vue'
 
 const props = defineProps<{
-  content: string; images?: Record<string, string>; compact?: boolean; estimatePages?: boolean; themeId?: ResumeThemeId
+  content: string; images?: Record<string, string>; compact?: boolean; estimatePages?: boolean; reader?: boolean; themeId?: ResumeThemeId
 }>()
 const emit = defineEmits<{ pagination: [result: ResumePagination | null] }>()
+const scales = [
+  { label: '适宽', value: 0 },
+  { label: '原尺寸 100%', value: 1 },
+  { label: '放大 125%', value: 1.25 },
+]
+const scale = shallowRef(props.reader ? 1 : 0)
 const blocks = computed(() => resumePreview(props.content))
 const layout = computed(() => resumeLayout(blocks.value))
 const textOnly = computed(() => blocks.value.every(block => {
@@ -60,7 +66,13 @@ useEventListener(() => globalThis.document?.fonts, ['loading', 'loadingdone', 'l
 </script>
 
 <template>
-  <div class="resume-viewport">
+  <div v-if="reader" role="group" aria-label="预览缩放" class="flex shrink-0 flex-wrap justify-center gap-1 py-1">
+    <UiButton v-for="option in scales" :key="option.value" type="button" size="sm"
+      :variant="scale === option.value ? 'secondary' : 'ghost'" :aria-pressed="scale === option.value"
+      @click="scale = option.value">{{ option.label }}</UiButton>
+  </div>
+  <div class="resume-viewport" :class="{ 'min-h-0 flex-1 overscroll-contain bg-muted/40': reader }"
+    :role="reader ? 'region' : undefined" :aria-label="reader ? '简历页面' : undefined" :tabindex="reader ? 0 : undefined">
     <div class="resume-measure" aria-hidden="true" inert>
       <div class="resume-page">
         <div ref="measureDoc" class="resume-doc" :class="{ [resumeCompactClass]: compact }"
@@ -75,7 +87,7 @@ useEventListener(() => globalThis.document?.fonts, ['loading', 'loadingdone', 'l
       <p v-if="measurement?.breaks.overflow" role="status" class="px-2 text-muted-foreground">
         有内容无法拆分且超出 A4 页面可用高度，实际打印分页可能不同。
       </p>
-      <div v-for="(page, pageIndex) in visiblePages" :key="pageIndex" class="resume-page shadow-sm ring-1 ring-border">
+      <div v-for="(page, pageIndex) in visiblePages" :key="pageIndex" class="resume-page shadow-sm ring-1 ring-border" :style="{ zoom: scale || undefined }">
         <div class="resume-doc" :class="{ [resumeCompactClass]: compact }" :data-resume-theme="resumeThemeAttribute(themeId)">
           <p v-if="!layout.length" class="opacity-75">此版本没有正文。</p>
           <template v-for="item in page" :key="item.node">
