@@ -788,7 +788,7 @@ onMounted(async () => {
         v-else
         :key="`${samplePage}:${size}`"
         role="region" aria-label="当前页职位样本" tabindex="0"
-        class="min-w-0 overflow-x-auto @5xl:overflow-visible [&>[data-slot=table-container]]:overflow-visible"
+        class="max-h-[60dvh] min-w-0 overflow-auto @5xl:max-h-none @5xl:overflow-visible [&>[data-slot=table-container]]:overflow-visible"
       >
         <UiTable class="text-xs @5xl:table-fixed">
           <UiTableCaption class="sr-only">招聘职位样本及薪资、学历和经验要求</UiTableCaption>
@@ -800,8 +800,8 @@ onMounted(async () => {
               <UiTableHead class="h-7 px-2 text-right @5xl:w-44">薪资 / 折算</UiTableHead>
               <UiTableHead class="hidden h-7 px-2 @3xl:table-cell">学历</UiTableHead>
               <UiTableHead class="hidden h-7 px-2 @4xl:table-cell">经验</UiTableHead>
-              <UiTableHead class="hidden h-7 px-2 @2xl:table-cell">分析状态</UiTableHead>
-              <UiTableHead class="h-7 w-14 px-2 text-center">操作</UiTableHead>
+              <UiTableHead class="hidden h-7 px-2 @2xl:table-cell @5xl:w-44">分析状态</UiTableHead>
+              <UiTableHead class="h-7 w-16 px-2 text-center">操作</UiTableHead>
             </UiTableRow>
           </UiTableHeader>
           <UiTableBody>

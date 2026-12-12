@@ -34,13 +34,13 @@ test('workbench keeps tasks visible and restores authorized shortcuts without th
   assert.equal(await shortcuts.count(), 0)
   const toggle = page.getByRole('banner').getByRole('button', { name: '切换侧栏', exact: true })
   await toggle.click()
-  const logs = shortcuts.getByRole('link', { name: '扩展日志分析' })
-  await logs.waitFor()
+  const users = shortcuts.getByRole('link', { name: '用户管理' })
+  await users.waitFor()
   await toggle.click()
   await shortcuts.waitFor({ state: 'hidden' })
   await page.setViewportSize({ width: 390, height: 844 })
-  await logs.click()
-  await page.waitForURL(origin + '/console/logs')
+  await users.click()
+  await page.waitForURL(origin + '/console/users')
 })
 
 test('workbench distinguishes the full snapshot peak from generation and cutoff times', async t => {

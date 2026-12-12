@@ -242,6 +242,11 @@ test('desktop keeps the first job visible and moves focus only on explicit navig
   assert.equal(await point.evaluate(el => el === document.activeElement), true)
   assert.equal((await first.boundingBox()).y, initial.y)
   assert.ok(await samples.evaluate(el => el.scrollHeight <= el.clientHeight))
+  const completed = samples.getByRole('row').filter({ hasText: '已完成（当前来源）' }).first()
+  const badge = await completed.getByText('已完成（当前来源）', { exact: true }).filter({ visible: true }).boundingBox()
+  const details = await completed.getByRole('button', { name: /详情$/ }).boundingBox()
+  assert.ok(badge.x + badge.width + 8 <= details.x)
+  assert.ok(details.x + details.width <= 1366)
   await page.getByRole('button', { name: '查看 16 条职位' }).click()
   const title = page.getByRole('heading', { name: '职位样本明细' })
   assert.equal(await title.evaluate(el => el === document.activeElement), true)
@@ -250,6 +255,22 @@ test('desktop keeps the first job visible and moves focus only on explicit navig
   await page.getByRole('button', { name: '返回图表' }).click()
   assert.equal(await point.evaluate(el => el === document.activeElement), true)
   await screenshot(page, 'desktop-selected-jobs')
+})
+
+test('narrow sample tables keep column headings visible while scrolling rows', async t => {
+  const page = await openRecruitment(t, '/recruitment?city=all&size=20')
+  const samples = page.getByRole('region', { name: '当前页职位样本' })
+  const heading = samples.getByRole('columnheader', { name: '职位名称' })
+  for (const width of [768, 820, 1280]) {
+    await page.setViewportSize({ width, height: 768 })
+    await samples.evaluate(el => {
+      el.scrollIntoView({ block: 'center' })
+      el.scrollTop = 210
+    })
+    assert.equal(await samples.evaluate(el => el.scrollTop), 210)
+    const top = (await samples.boundingBox()).y
+    assert.ok(top >= 56 && Math.abs((await heading.boundingBox()).y - top) <= 1)
+  }
 })
 
 test('coordinate groups share the plot space and keep their page and selection', async (t) => {
