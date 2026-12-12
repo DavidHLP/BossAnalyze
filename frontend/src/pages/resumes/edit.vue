@@ -1022,7 +1022,7 @@ onUnmounted(() => {
             </div>
             <span class="text-xs text-muted-foreground">{{ editorMode === 'form' ? '基本信息 · 教育 · 工作' : '纯文本 · UTF-8' }}</span>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+          <div role="region" aria-label="编辑区" tabindex="0" class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
             <ResumeForm v-if="editorMode === 'form'" v-model="markdown" :disabled="Boolean(pendingAction || localDraft)" />
             <template v-else>
               <fieldset :disabled="localDraft !== null" class="flex flex-wrap gap-1 border-b px-3 py-2" aria-label="Markdown 工具栏">

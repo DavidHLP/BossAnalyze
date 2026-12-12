@@ -315,7 +315,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       aria-label="用户筛选"
       @submit.prevent="search"
     >
-      <UiField class="min-w-0 flex-1 gap-1 sm:w-56 sm:flex-none"
+      <UiField class="min-w-0 flex-1 gap-1 sm:min-w-28 sm:max-w-56"
         ><UiFieldLabel for="users-search" class="text-xs">姓名</UiFieldLabel
         ><UiInput
           id="users-search"
@@ -325,9 +325,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           :disabled="pending"
           maxlength="50"
       /></UiField>
-      <UiButton type="submit" variant="outline" size="sm" class="sm:order-1" :aria-disabled="pending || sessionChanged">
-        <RiSearchLine class="hidden size-3.5 sm:block" data-icon="inline-start" aria-hidden="true" />查询
-      </UiButton>
+      <UiButton v-if="mobile" type="submit" size="sm" :aria-disabled="pending || sessionChanged">查询</UiButton>
       <UiButton
         v-if="mobile"
         id="users-filter-toggle"
@@ -343,7 +341,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         id="users-extra-filters"
         class="flex w-full flex-wrap items-end gap-2 sm:contents"
       >
-        <UiField class="min-w-0 w-full gap-1 sm:w-52 sm:flex-none [&_[data-slot=input-group]]:h-8"
+        <UiField class="min-w-0 w-full gap-1 sm:w-40 sm:flex-none md:w-48 lg:w-52 [&_[data-slot=input-group]]:h-8"
           ><UiFieldLabel as="span" class="text-xs">角色</UiFieldLabel
           ><RolePicker
             v-model="filters.roleId"
@@ -371,7 +369,10 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             ></UiRadioGroup
           ></UiField
         >
-        <UiButton variant="outline" type="button" size="sm" class="sm:order-2" :disabled="pending" @click="reset">
+        <UiButton v-if="!mobile" type="submit" size="sm" :aria-disabled="pending || sessionChanged">
+          <RiSearchLine data-icon="inline-start" aria-hidden="true" />查询
+        </UiButton>
+        <UiButton variant="outline" type="button" size="sm" :disabled="pending" @click="reset">
           重置
         </UiButton>
       </div>

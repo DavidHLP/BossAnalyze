@@ -106,7 +106,7 @@ onMounted(loadOverview)
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="workbench-title">
+  <section class="flex min-w-0 flex-col gap-4 md:gap-5" aria-labelledby="workbench-title">
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <h1 id="workbench-title" class="min-w-0 flex-1 break-words text-2xl font-semibold tracking-tight">
         欢迎回来<span v-if="session.user?.name">，{{ session.user.name }}</span>
@@ -157,13 +157,13 @@ onMounted(loadOverview)
 
     <UiCard
       v-if="canViewDashboard"
-      class="min-w-0 gap-2 py-3"
+      class="min-w-0 gap-3 py-4"
       role="region"
       aria-labelledby="overview-title"
       :aria-busy="canViewDashboard && statsState === 'loading'"
     >
       <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
-        <h2 id="overview-title" class="text-sm font-semibold">日志访问概览</h2>
+        <h2 id="overview-title" class="text-base font-semibold">日志访问概览</h2>
         <UiButton variant="outline" size="sm" as-child>
           <RouterLink to="/console/dashboard">
             进入数据看板
@@ -183,7 +183,7 @@ onMounted(loadOverview)
           </UiButton>
         </UiAlert>
         <template v-else>
-          <dl class="grid gap-2 border-t py-2 sm:grid-cols-3 sm:gap-0">
+          <dl class="grid gap-2 border-t py-2 sm:grid-cols-3 sm:gap-0 sm:py-4">
             <div
               v-for="(metric, index) in metrics"
               :key="metric.title"

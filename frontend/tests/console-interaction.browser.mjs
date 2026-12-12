@@ -310,6 +310,8 @@ test('mobile navigation focuses main, restores history, and preserves anchors an
   await page.waitForURL(origin + '/console/settings#service-status')
   await page.waitForFunction(() => document.activeElement.id === 'service-status')
   await anchorBelowHeader('service-status')
+  assert.equal(await page.getByRole('link', { name: '服务状态' }).getAttribute('aria-current'), 'location')
+  assert.equal(await page.getByRole('navigation', { name: '设置分区' }).locator('[aria-current="location"]').count(), 1)
   await page.close()
 
   const filters = await browser.newPage({ viewport: desktop })
@@ -600,15 +602,14 @@ test('role search Enter only selects a role and explicit creation submits once',
   assert.deepEqual(createdRoles, [3, 2])
 })
 
-test('authorized placeholder is labeled, titled, and reachable directly', async () => {
+test('unreleased pages stay out of navigation and authorized users can follow a direct link', async () => {
   const page = await browser.newPage({ viewport: desktop })
   await logIn(page)
   const main = page.getByRole('main')
   assert.equal(await main.getByRole('link', { name: /运营中心/ }).count(), 0)
-  const reserved = page.getByRole('link', { name: /运营中心.*尚未开放/ })
-  assert.equal(await reserved.getAttribute('href', { timeout: 2500 }), '/console/operations')
-  await reserved.click()
-  await page.waitForURL(origin + '/console/operations')
+  await page.getByRole('link', { name: '用户管理', exact: true }).first().waitFor()
+  assert.equal(await page.locator('a[href="/console/operations"]').count(), 0)
+  await page.goto(origin + '/console/operations')
   await main.getByRole('heading', { name: '运营中心', exact: true }).waitFor()
   await main.getByText('此功能尚未开放').waitFor()
   assert.equal(await page.title(), '运营中心 · BossAnalyze')
@@ -639,7 +640,7 @@ test('new accounts can reach resumes and recruitment from the first screen and a
     })
     await logIn(page, ordinary.email, ordinary.password)
     const main = page.getByRole('main')
-    for (const [title, url] of [['我的简历', '/resumes'], ['招聘分析', '/recruitment']]) {
+    for (const [title, url] of [['我的简历', '/resumes'], ['选择城市与职位', '/recruitment']]) {
       const link = main.getByRole('link', { name: title, exact: true })
       const rect = await link.boundingBox({ timeout: 3000 })
       assert.equal(await link.getAttribute('href'), url)
@@ -652,7 +653,7 @@ test('new accounts can reach resumes and recruitment from the first screen and a
     await main.getByRole('link', { name: '我的简历', exact: true }).click()
     await page.waitForURL(origin + '/resumes')
     await page.goBack()
-    await main.getByRole('link', { name: '招聘分析', exact: true }).click()
+    await main.getByRole('link', { name: '选择城市与职位', exact: true }).click()
     await page.waitForURL(origin + '/recruitment')
     await page.close()
   }

@@ -37,8 +37,8 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         v-bind="{ ...$attrs, ...forwarded }"
         :class="cn(
           'pointer-events-auto relative row-start-2 grid max-h-[calc(100dvh-2rem)] w-full content-start gap-6 overflow-y-auto overscroll-contain sm:max-w-md',
-          'bg-popover text-popover-foreground ring-foreground/5 rounded-4xl p-6 text-sm ring-1 outline-none',
-          'data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 duration-100 motion-reduce:animate-none',
+          'bg-popover text-popover-foreground ring-foreground/5 rounded-2xl p-6 text-sm ring-1 outline-none',
+          'motion-safe:data-open:animate-in motion-safe:data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 duration-100',
           props.class,
         )"
       >

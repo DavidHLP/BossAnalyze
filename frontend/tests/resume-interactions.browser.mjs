@@ -175,7 +175,7 @@ test('resume themes roll back on failure and match the saved preview, HTML and p
 
   await dialog.getByRole('button', { name: '关闭' }).click()
   await page.getByRole('link', { name: '版本历史' }).click()
-  await page.getByRole('button', { name: '测试版本' }).click()
+  await page.getByRole('button', { name: '测试版本', exact: true }).click()
   await preview.waitFor()
   assert.equal(await preview.getAttribute('data-resume-theme'), 'modern')
 })
@@ -332,6 +332,7 @@ test('a rejected LaTeX download locates the formula in the mobile Markdown edito
   page.on('download', download => downloads.push(download.suggestedFilename()))
   await page.getByRole('button', { name: '导出', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '导出简历' })
+  await dialog.getByRole('button', { name: 'LaTeX (.tex)', exact: true }).click()
   await dialog.getByRole('button', { name: '下载 LaTeX (.tex)', exact: true }).click()
   const diagnostic = dialog.getByText('第 42 行第 6 列', { exact: true })
   await diagnostic.waitFor()
@@ -380,12 +381,13 @@ test('finishing a stash clears diagnostics and cancels HTML for the replaced dra
   const requested = page.waitForRequest(katexChunk)
   await body.fill('# 储藏草稿\n\n中文 $x%$')
   await requested
-  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await page.getByRole('button', { name: '更多操作', exact: true }).click()
   await page.getByRole('menuitem', { name: '暂存草稿', exact: true }).click()
   await page.getByRole('button', { name: '导出', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '导出简历' })
   const locate = dialog.getByRole('button', { name: '定位到公式' })
   const html = dialog.getByRole('button', { name: '下载 HTML' })
+  await dialog.getByRole('button', { name: 'LaTeX (.tex)', exact: true }).click()
   await dialog.getByRole('button', { name: '下载 LaTeX (.tex)', exact: true }).click()
   await locate.waitFor()
   await html.click()
@@ -422,7 +424,7 @@ test('local HTML and print wait for MathML and closing the dialog cancels the pe
   assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
     .some(entry => /\/katex(?:[-.]|\/)/.test(entry.name))), false)
   assert.deepEqual(requests, [])
-  await dialog.getByRole('button', { name: '取消' }).click()
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
 
   await page.route(katexChunk, async route => {
     await release.promise
@@ -437,7 +439,7 @@ test('local HTML and print wait for MathML and closing the dialog cancels the pe
   await html.click()
   assert.equal(await html.isDisabled(), true)
   assert.equal(await print.isDisabled(), true)
-  await dialog.getByRole('button', { name: '取消' }).click()
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
   await openExport.click()
   assert.equal(await html.isEnabled(), true)
   release.resolve()
@@ -465,6 +467,7 @@ test('local HTML and print wait for MathML and closing the dialog cancels the pe
   assert.equal(await page.locator('iframe[title="简历打印视图"]').count(), 0)
 
   const texDownload = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'LaTeX (.tex)', exact: true }).click()
   await dialog.getByRole('button', { name: '下载 LaTeX (.tex)', exact: true }).click()
   await dialog.getByRole('status').getByText(/本地导出未包含图片.*certificate\.png/).waitFor()
   const tex = await texDownload
@@ -509,6 +512,7 @@ for (const mobile of [false, true]) {
     const origin = new URL(baseURL).origin
     await page.getByRole('button', { name: '导出', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: '导出简历' })
+    await dialog.getByRole('button', { name: '格式说明', exact: true }).click()
     await dialog.getByText(/表格逐行转为文字.*图片保留文字占位.*公式保留源码/).waitFor()
     assert.equal(await page.evaluate(pattern => performance.getEntriesByType('resource')
       .some(entry => new RegExp(pattern).test(entry.name)), String.raw`/(?:resume-docx(?:-worker)?|docx)[-.]`), false)
@@ -600,7 +604,8 @@ test('inserting an image from mobile preview returns to the editor and preserves
   const { page, body, resume } = await editor(t, { mobile: true })
   await body.press('End')
   await page.getByRole('button', { name: '预览', exact: true }).click()
-  await page.getByRole('button', { name: '图片素材', exact: true }).click()
+  await page.getByRole('button', { name: '更多操作', exact: true }).click()
+  await page.getByRole('menuitem', { name: '图片素材', exact: true }).click()
   const assets = page.getByRole('dialog', { name: '图片素材管理' })
   const name = 'undo-' + randomUUID().slice(0, 8) + '.png'
   await assets.getByLabel('拖放或选择图片').setInputFiles({
@@ -624,12 +629,14 @@ test('a popped stash can be committed after refresh while HEAD still points to V
   await page.getByRole('button', { name: '取回最近暂存', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: '取回最近暂存' }).click()
   await page.waitForURL(path + '/edit')
+  await page.getByRole('button', { name: '高级 Markdown' }).click()
   await body.waitFor()
   assert.equal(await body.inputValue(), recovered)
 
   await page.route('**' + resource + '/version/recent?**', route =>
     route.fulfill({ status: 503, json: { code: 503 } }), { times: 1 })
   await page.reload()
+  await page.getByRole('button', { name: '高级 Markdown' }).click()
   await body.waitFor()
   assert.equal(await body.inputValue(), recovered)
   const save = page.getByRole('button', { name: '保存', exact: true })
@@ -738,16 +745,16 @@ test('continuing editing retains the caret and scroll, and only discarding leave
   const { page, body, path, resume } = await editor(t)
   await page.getByRole('link', { name: '版本历史' }).click()
   await page.getByRole('link', { name: '返回编辑器' }).click()
+  await page.getByRole('button', { name: '高级 Markdown' }).click()
   await body.waitFor()
   const draft = '# 仅在当前编辑页保留的草稿\n' + '用于滚动核验的合成正文\n'.repeat(100)
   await body.fill(draft)
-  await body.evaluate(input => {
-    input.setSelectionRange(130, 138, 'backward')
-    window.scrollTo(0, 540)
-  })
+  await body.evaluate(input => input.setSelectionRange(530, 538, 'backward'))
+  const editorPane = page.getByRole('region', { name: '编辑区', exact: true })
+  await editorPane.evaluate(pane => pane.scrollTo(0, 540))
   const editorPosition = () => body.evaluate(input => ({
     focused: document.activeElement === input,
-    scroll: window.scrollY,
+    scroll: input.closest('[role="region"]').scrollTop,
     textareaScroll: input.scrollTop,
     selection: [input.selectionStart, input.selectionEnd, input.selectionDirection],
   }))
@@ -776,14 +783,18 @@ test('continuing editing retains the caret and scroll, and only discarding leave
   assert.equal((await reloadConfirmation).type(), 'beforeunload')
   assert.deepEqual(nativeDialogs, ['beforeunload'])
   assert.equal(await body.inputValue(), draft)
-  assert.equal(await page.evaluate(() => [localStorage, sessionStorage].some(storage =>
-    Object.values(storage).some(value => value.includes('仅在当前编辑页保留的草稿')),
-  )), false)
+  await page.getByText(/已自动暂存/).waitFor()
+  const hasDraft = storage => page.evaluate(key =>
+    Object.values(window[key]).some(value => value.includes('仅在当前编辑页保留的草稿')), storage)
+  assert.equal(await hasDraft('localStorage'), false)
+  assert.equal(await hasDraft('sessionStorage'), true)
 
   await page.getByRole('link', { name: '版本历史' }).click()
   await dialog.getByRole('button', { name: '丢弃更改' }).click()
   await page.waitForURL(path + '/versions')
+  assert.equal(await hasDraft('sessionStorage'), false)
   await page.getByRole('link', { name: '返回编辑器' }).click()
+  await page.getByRole('button', { name: '高级 Markdown' }).click()
   await body.waitFor()
   assert.equal(await body.inputValue(), resume.content)
   await page.getByText('编辑区正文对应当前版本').waitFor()

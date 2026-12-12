@@ -58,16 +58,8 @@ onMounted(load)
 <template>
   <section class="flex min-w-0 flex-col gap-3" aria-labelledby="dashboard-title">
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div class="flex min-w-0 flex-wrap items-center gap-1">
         <h1 id="dashboard-title" class="text-2xl font-semibold tracking-tight">数据看板</h1>
-        <p v-if="snapshot" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <RiTimeLine class="size-4" aria-hidden="true" />
-          快照生成时间
-          <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="break-all font-mono tabular-nums text-foreground">
-            {{ snapshotTime(snapshot.generatedAt) }}
-          </time>
-          <span>未提供数据截止时间</span>
-        </p>
         <UiDialog>
           <DialogTrigger as-child><UiButton type="button" variant="ghost" size="sm">统计口径</UiButton></DialogTrigger>
           <UiDialogContent>
@@ -87,6 +79,14 @@ onMounted(load)
           />
         </UiButton>
       </div>
+      <p v-if="snapshot" class="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <RiTimeLine class="size-4" aria-hidden="true" />
+        快照生成时间
+        <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="font-mono tabular-nums text-foreground">
+          {{ snapshotTime(snapshot.generatedAt) }}
+        </time>
+        <span>未提供数据截止时间</span>
+      </p>
     </header>
 
     <UiAlert v-if="failed" variant="destructive" role="alert">
@@ -109,12 +109,12 @@ onMounted(load)
     <dl
       v-if="!failed"
       :aria-busy="pending"
-      class="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4"
+      class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4"
     >
-      <div v-for="(metric, index) in metrics" :key="metric.title" class="flex min-w-0 flex-col bg-card px-3 py-1.5">
-        <dt class="text-xs font-medium text-muted-foreground">{{ metric.title }}</dt>
+      <div v-for="(metric, index) in metrics" :key="metric.title" class="flex min-w-0 flex-col bg-card px-3 py-2 sm:p-4">
+        <dt class="text-sm font-medium text-muted-foreground">{{ metric.title }}</dt>
         <dd
-          class="flex min-h-7 min-w-0 items-center break-words font-mono text-xl font-semibold tabular-nums"
+          class="flex min-h-7 min-w-0 items-center break-words font-mono text-xl font-semibold sm:text-2xl tabular-nums"
           :class="{ 'text-accent-data-foreground': index === 0 }"
         >
           <UiSkeleton v-if="pending" class="h-6 w-24 motion-reduce:animate-none" />

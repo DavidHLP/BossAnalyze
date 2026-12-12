@@ -70,12 +70,9 @@ onMounted(loadOverview)
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="profile-title">
+  <section class="flex min-w-0 flex-col gap-5" aria-labelledby="profile-title">
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 id="profile-title" class="text-2xl font-semibold tracking-tight">个人中心</h1>
-        <p class="text-xs text-muted-foreground">查看本人账号、关联角色与访问权限。</p>
-      </div>
+      <h1 id="profile-title" class="text-2xl font-semibold tracking-tight">个人中心</h1>
       <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending" :aria-busy="pending" aria-label="刷新个人资料" title="刷新个人资料" @click="refresh">
         <RiRefreshLine
           :class="{ 'motion-safe:animate-spin': pending }"
@@ -84,15 +81,15 @@ onMounted(loadOverview)
       </UiButton>
     </header>
 
-    <UiCard class="min-w-0 gap-2 py-3" :aria-busy="profileState === 'loading'">
-      <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
-        <h2 class="text-sm font-semibold">账号摘要与基本资料</h2>
+    <UiCard class="min-w-0 gap-4 py-5" :aria-busy="profileState === 'loading'">
+      <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-5">
+        <h2 class="text-base font-semibold">账号资料</h2>
         <UiBadge variant="secondary">
           <RiLock2Line class="size-3" aria-hidden="true" />
           只读
         </UiBadge>
       </UiCardHeader>
-      <UiCardContent class="px-4">
+      <UiCardContent class="px-5">
         <div v-if="profileState === 'loading'" role="status" class="min-h-16 space-y-2 border-t pt-3">
           <span class="sr-only">正在读取个人资料</span>
           <UiSkeleton class="size-10 rounded-full" />
@@ -108,16 +105,16 @@ onMounted(loadOverview)
           </UiAlertDescription>
           <UiButton variant="outline" size="sm" class="mt-2" @click="loadProfile">重试个人资料</UiButton>
         </UiAlert>
-        <div v-else-if="profile" class="space-y-2 border-t pt-3">
+        <div v-else-if="profile" class="space-y-4 border-t pt-4">
           <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.85fr)]">
             <div class="flex min-w-0 items-center gap-3">
-              <UiAvatar class="size-10 shrink-0" aria-hidden="true">
-                <UiAvatarFallback class="bg-muted text-sm font-semibold text-foreground">
+              <UiAvatar class="size-12 shrink-0" aria-hidden="true">
+                <UiAvatarFallback class="bg-accent text-lg font-semibold text-accent-foreground">
                   {{ initial }}
                 </UiAvatarFallback>
               </UiAvatar>
               <div class="min-w-0 space-y-0.5">
-                <p class="break-words text-sm font-semibold">{{ profile.name.trim() || '未设置显示名称' }}</p>
+                <p class="break-words text-base font-semibold">{{ profile.name.trim() || '未设置显示名称' }}</p>
                 <p class="break-all font-mono text-xs text-muted-foreground">
                   <span class="sr-only">邮箱 </span>{{ profile.email }}
                 </p>
@@ -142,11 +139,11 @@ onMounted(loadOverview)
       </UiCardContent>
     </UiCard>
 
-    <UiCard class="min-w-0 gap-2 py-3" :aria-busy="accessState === 'loading'">
-      <UiCardHeader class="px-4">
-        <h2 class="text-sm font-semibold">角色与访问权限</h2>
+    <UiCard class="min-w-0 gap-4 py-5" :aria-busy="accessState === 'loading'">
+      <UiCardHeader class="px-5">
+        <h2 class="text-base font-semibold">角色与访问权限</h2>
       </UiCardHeader>
-      <UiCardContent class="px-4">
+      <UiCardContent class="px-5">
         <div v-if="accessState === 'loading'" role="status" class="min-h-16 space-y-2 border-t pt-3">
           <span class="sr-only">正在读取角色与访问权限</span>
           <UiSkeleton class="h-4 w-36" />
@@ -163,7 +160,7 @@ onMounted(loadOverview)
           </UiAlertDescription>
           <UiButton variant="outline" size="sm" class="mt-2" @click="loadAccess">重试角色与权限</UiButton>
         </UiAlert>
-        <div v-else-if="access" class="space-y-2 border-t pt-3">
+        <div v-else-if="access" class="space-y-4 border-t pt-4">
           <div class="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
@@ -205,12 +202,12 @@ onMounted(loadOverview)
                 <li
                   v-for="permission in access.permissions"
                   :key="permission"
-                  class="min-w-0 space-y-0.5"
+                  class="min-w-0 space-y-1 rounded-md bg-muted/60 px-3 py-2"
                 >
-                  <code class="inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{{ permission }}</code>
-                  <p v-if="namesByPermission.has(permission)" class="break-words px-1.5 text-xs text-muted-foreground">
+                  <p v-if="namesByPermission.has(permission)" class="break-words text-sm font-medium">
                     {{ namesByPermission.get(permission) }}
                   </p>
+                  <code class="block break-all font-mono text-xs text-muted-foreground">{{ permission }}</code>
                 </li>
               </ul>
             </UiCollapsibleContent>

@@ -16,7 +16,7 @@ const model = defineModel<T>()
     <select
       v-model="model"
       v-bind="$attrs"
-      :class="cn('h-9 w-full min-w-0 appearance-none truncate rounded-md border border-input bg-background py-1 pr-8 pl-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50', $props.class)"
+      :class="cn('h-9 w-full min-w-0 appearance-none truncate rounded-md border border-input bg-card py-1 pr-8 pl-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50', $props.class)"
     >
       <slot />
     </select>
