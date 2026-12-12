@@ -2,7 +2,7 @@
 import { RiArrowRightSLine } from '@remixicon/vue'
 import type { PermissionNode } from '@/lib/roles'
 
-const props = defineProps<{ node: PermissionNode; selected: number[]; partial: ReadonlySet<number>; collapsed: number[]; disabled?: boolean }>()
+const props = defineProps<{ node: PermissionNode; selected: number[]; grantNumbers: ReadonlyMap<string, number>; partial: ReadonlySet<number>; collapsed: number[]; disabled?: boolean }>()
 const emit = defineEmits<{ toggle: [id: number, checked: boolean]; expand: [id: number, open: boolean] }>()
 
 function toggle(value: boolean | 'indeterminate') {
@@ -30,7 +30,7 @@ function toggle(value: boolean | 'indeterminate') {
         <span v-else class="w-8 shrink-0" aria-hidden="true" />
         <UiCheckbox
           :model-value="partial.has(node.id) ? 'indeterminate' : selected.includes(node.id)"
-          :title="partial.has(node.id) ? '部分子项已授权' : undefined"
+          :aria-describedby="`grant-state-${node.id}`"
           :disabled="disabled || !node.permission"
           :aria-label="`授权${node.title}`"
           class="shrink-0"
@@ -39,13 +39,17 @@ function toggle(value: boolean | 'indeterminate') {
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="min-w-0 break-all text-sm font-medium">{{ node.title }}</span>
+            <span :id="`grant-state-${node.id}`" class="contents text-xs">
+              <span v-if="grantNumbers.has(node.permission)" class="text-primary tabular-nums">已授权 #{{ grantNumbers.get(node.permission) }}</span>
+              <span v-else-if="!node.permission" class="text-muted-foreground">仅作路径</span>
+              <span v-if="partial.has(node.id)" class="text-muted-foreground">子项未全选</span>
+            </span>
             <StatusBadge v-if="node.type === 'F'">操作</StatusBadge>
             <StatusBadge v-if="node.status === 0" tone="neutral">停用</StatusBadge>
           </div>
           <p v-if="node.permission" class="mt-0.5 break-all font-mono text-xs text-muted-foreground">
             {{ node.permission }}
           </p>
-          <p v-else class="mt-0.5 text-xs text-muted-foreground">无独立权限标识，随子项选中</p>
         </div>
       </div>
       <UiCollapsibleContent v-if="node.children.length">
@@ -55,6 +59,7 @@ function toggle(value: boolean | 'indeterminate') {
             :key="child.id"
             :node="child"
             :selected="selected"
+            :grant-numbers="grantNumbers"
             :partial="partial"
             :collapsed="collapsed"
             :disabled="disabled"

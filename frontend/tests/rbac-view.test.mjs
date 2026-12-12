@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { provideSSRWidth } from '@vueuse/core'
 import { createServer } from 'vite'
 import { createRenderer, createSSRApp, defineComponent, h, nextTick, reactive } from 'vue'
 import { compileScript, parse } from 'vue/compiler-sfc'
@@ -54,7 +55,9 @@ test('role authorization renders the checked state of a nested action', async (t
   async function render(selected, query = '') {
     const [visible] = filterPermissionTree([node], query, null)
     const partial = partiallySelectedPermissions([node], selected)
-    const app = createSSRApp(PermissionBranch, { node: visible, selected, partial, collapsed: [] })
+    const grantNumbers = new Map([['reports.view', 1], ['reports.export', 2]])
+    if (selected.includes(23)) grantNumbers.set('reports.share', 3)
+    const app = createSSRApp(PermissionBranch, { node: visible, selected, grantNumbers, partial, collapsed: [] })
     installComponents(app, ui)
     return renderToString(app)
   }
@@ -67,7 +70,7 @@ test('role authorization renders the checked state of a nested action', async (t
   assert.match(checkbox(await render([21, 22, 23]), '报表'), /aria-checked="true"/)
 })
 
-function renderView(component, props, location = {}) {
+function renderView(component, props, location = {}, width) {
   const node = (tag, text = '') => ({
     tag, text, props: {}, style: {}, children: [], parent: null, focus() {},
     addEventListener() {}, removeEventListener() {}, options: [], value: '',
@@ -133,6 +136,7 @@ function renderView(component, props, location = {}) {
       },
     }))
   }
+  if (width) provideSSRWidth(width, app)
   app.mount(root)
   function find(predicate, parent = root) {
     if (predicate(parent)) return parent
@@ -834,4 +838,104 @@ test('uncertain user edits stay locked until a refreshed page contains the affec
   assert.equal(button('新增用户').props.disabled, false)
   assert.ok(find((element) => element.props.role === 'status' &&
     elementText(element).includes('已刷新用户列表，请核对实际状态')))
+})
+
+async function userListAtWidth(t, width) {
+  const vite = await viewServer(t)
+  const { default: Users } = await vite.ssrLoadModule('/src/pages/console/users.vue.view-test.ts')
+  const { default: request } = await vite.ssrLoadModule('/src/utils/request/request.ts')
+  let view
+  t.after(() => view?.app.unmount())
+  mockBrowser(t)
+  const fixture = JSON.parse(await readFile(new URL('./fixtures/users.json', import.meta.url)))
+  const queries = []
+  request.defaults.adapter = async (config) => {
+    if (config.url === '/api/role/getRoleList?roleName=')
+      return { config, status: 200, data: { data: [{ id: 901, roleName: '测试管理员', status: 1 }] } }
+    assert.equal(config.url, '/api/user/getUserManageInfo')
+    queries.push(JSON.parse(config.data).query)
+    return { config, status: 200, data: { data: fixture } }
+  }
+  view = renderView(Users, {}, {}, width)
+  await flushView()
+  return { ...viewControls(view.find), find: view.find, queries }
+}
+
+test('phone user search submits with extra filters closed and counts applied filters', async (t) => {
+  const { byId, byLabel, button, click, queries } = await userListAtWidth(t, 390)
+  const toggle = button('更多筛选')
+  assert.equal(toggle?.props['aria-expanded'], false)
+  assert.equal(button('查询').props.type, 'submit')
+  assert.equal(button('查询', byId('users-extra-filters')), undefined)
+  const submit = () => byLabel('用户筛选').props.onSubmit(new Event('submit', { cancelable: true }))
+  byId('users-search').props['onUpdate:modelValue'](' 甲 ')
+  submit()
+  await flushView()
+  assert.deepEqual(queries.at(-1), { name: '甲' })
+  click(toggle)
+  await nextTick()
+  byLabel('筛选状态').props['onUpdate:modelValue']('1')
+  await nextTick()
+  assert.equal(elementText(toggle), '更多筛选')
+  submit()
+  await flushView()
+  assert.deepEqual(queries.at(-1), { name: '甲', status: 1 })
+  assert.equal(toggle.props['aria-expanded'], false)
+  assert.equal(elementText(toggle), '更多筛选（1）')
+  click(toggle)
+  await nextTick()
+  click(button('重置'))
+  await flushView()
+  assert.deepEqual(queries.at(-1), {})
+})
+
+test('tablet user summaries keep account, role and status together and open the matching details', async (t) => {
+  const { find, click, button } = await userListAtWidth(t, 820)
+  const account = find((element) => element.tag === 'button' && elementText(element).includes('界面验收用户甲'))
+  assert.ok(account)
+  assert.match(elementText(account), /测试管理员/)
+  assert.match(elementText(account), /启用/)
+  click(account)
+  await flushView()
+  assert.ok(find((element) => element.text === 'user-a@example.test'))
+  assert.ok(button('编辑'))
+  assert.ok(button('删除'))
+})
+
+test('selected grants distinguish mixed parents, shared codes and path-only ancestors', async (t) => {
+  const vite = await viewServer(t)
+  const { default: RolePanel } = await vite.ssrLoadModule('/src/components/roles/RolePanel.vue.view-test.ts')
+  const { permissionTree } = await vite.ssrLoadModule('/src/lib/roles.ts')
+  let view
+  t.after(() => view?.app.unmount())
+  mockBrowser(t)
+  const props = reactive({
+    open: false, mode: 'grant',
+    role: { id: 9, roleName: '访客', permissions: ['profile.view'], routerIds: [] },
+    tree: permissionTree([
+      { id: 1, name: '控制台', permission: 'console.view', children: [
+        { id: 2, name: '个人中心', permission: 'profile.view' },
+        { id: 3, name: '管理', permission: 'admin.view' },
+      ] },
+      { id: 4, name: '快捷入口', children: [
+        { id: 5, name: '我的资料', permission: 'profile.view' },
+      ] },
+    ]),
+    treeUnavailable: false, treePending: false, treeRestricted: false, actorRoleId: null,
+    locked: false, awaitingRead: false, writeUnconfirmed: false, listPending: false, listFailed: false,
+  })
+  view = renderView(RolePanel, props)
+  props.open = true
+  await nextTick()
+  const filter = view.find((el) => el.tag === 'label' && elementText(el).includes('仅看已选'))
+  view.find((el) => el.props['onUpdate:modelValue'], filter).props['onUpdate:modelValue'](true)
+  await nextTick()
+  const { byLabel, byId } = viewControls(view.find)
+  const tree = elementText(byId('role-permission-tree'))
+  assert.match(elementText(view.find((el) => el.props.role === 'status')), /已选\s*2\s*项权限/)
+  assert.match(tree, /控制台\s*已授权 #1\s*子项未全选/)
+  assert.match(tree, /个人中心\s*已授权 #2/)
+  assert.match(tree, /快捷入口\s*仅作路径/)
+  assert.match(tree, /我的资料\s*已授权 #2/)
+  assert.equal(byLabel('授权管理'), undefined)
 })

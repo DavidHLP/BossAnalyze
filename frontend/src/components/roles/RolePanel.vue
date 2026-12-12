@@ -105,9 +105,14 @@ const collapsed = ref<number[]>([])
 const displayedTree = computed(() =>
   filterPermissionTree(props.tree, permissionQuery.value, onlySelected.value ? selected.value : null),
 )
-const permissionCount = computed(() => new Set(permissionRows(props.tree)
-  .filter(({ node }) => node.permission && selected.value.includes(node.id))
-  .map(({ node }) => node.permission)).size)
+const grantNumbers = computed(() => {
+  const numbers = new Map<string, number>()
+  for (const { node } of permissionRows(props.tree)) {
+    if (node.permission && selected.value.includes(node.id) && !numbers.has(node.permission))
+      numbers.set(node.permission, numbers.size + 1)
+  }
+  return numbers
+})
 const permissionTitles = computed(() => {
   const titles = new Map<string, string[]>()
   for (const { node } of permissionRows(props.tree)) {
@@ -485,7 +490,7 @@ async function confirmClear() {
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <h3 class="font-medium">菜单与操作</h3>
               <span class="text-xs text-muted-foreground" role="status">
-                已选 <span class="font-mono tabular-nums">{{ permissionCount }}</span> 项权限（不含仅作路径的父级）
+                已选 <span class="font-mono tabular-nums">{{ grantNumbers.size }}</span> 项权限（相同编号只计一次）
               </span>
             </div>
             <UiField>
@@ -510,6 +515,7 @@ async function confirmClear() {
                 :key="node.id"
                 :node="node"
                 :selected="selected"
+                :grant-numbers="grantNumbers"
                 :partial="partial"
                 :collapsed="collapsed"
                 :disabled="pending || grantBlocked || locked || sessionChanged || discardOpen || clearOpen"
