@@ -97,7 +97,8 @@ function refresh() {
 
 const observedSnapshot = ref(false)
 const snapshotWaitExpired = ref(false)
-let expectedAfter: string | undefined
+// A fresh request can start with no snapshot (null). A restored receipt has an unknown baseline.
+let expectedAfter: string | null | undefined
 let refreshUntil = 0
 const { pause, resume, isActive: checkingSnapshot } = useIntervalFn(async () => {
   if (!allowed.value) {
@@ -113,22 +114,22 @@ const { pause, resume, isActive: checkingSnapshot } = useIntervalFn(async () => 
 }, 10_000, { immediate: false })
 watch(() => snapshot.data?.time, (time) => {
   if (!checkingSnapshot.value || !time) return
-  // A restored receipt can arrive before the first read. Only a later snapshot proves an update.
-  expectedAfter ??= time
-  if (time <= expectedAfter) return
+  if (expectedAfter === undefined) expectedAfter = time
+  if (expectedAfter !== null && time <= expectedAfter) return
   observedSnapshot.value = true
   pause()
   void Promise.all([readTotals(), readHeat(), readGeo()])
 })
 const confirmation = ref(false)
-watch(trigger.status, (status) => {
+watch(trigger.status, (status, previous) => {
   if (!status || !allowed.value) return
   confirmation.value = false
   pause()
   observedSnapshot.value = false
   snapshotWaitExpired.value = false
   if (status !== 'accepted') return
-  expectedAfter = snapshot.data?.time
+  const freshRequest = previous === 'pending' && !snapshot.loading
+  expectedAfter = snapshot.data?.time ?? (freshRequest ? null : undefined)
   refreshUntil = Date.now() + 120_000
   resume()
 })
