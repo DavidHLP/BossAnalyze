@@ -70,7 +70,7 @@ function clearCodeFeedback() {
 
 function validEmail() {
   errors.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)
-    ? '' : '请输入有效的邮箱地址。'
+    ? '' : email.value ? '请输入有效的邮箱地址。' : '请输入邮箱地址。'
   return !errors.email
 }
 
@@ -99,7 +99,8 @@ function failure(cause: unknown, sending: boolean): Feedback {
 }
 
 async function send() {
-  if (registering.value || sending.value || remaining.value || !validEmail()) return
+  if (registering.value || sending.value || remaining.value) return
+  if (!validEmail()) return focusField('email')
   const target = email.value
   deliveries.set(target, { state: 'sending' })
   error.value = ''
@@ -170,56 +171,52 @@ async function submit() {
     <section class="flex w-full max-w-md flex-col gap-5" aria-labelledby="register-title">
       <header class="flex flex-col gap-2">
         <h1 id="register-title" class="text-3xl font-semibold tracking-tight">创建你的账号</h1>
-        <p class="text-sm text-muted-foreground">验证邮箱后即可创建 BossAnalyze 账号。</p>
+        <div class="min-h-12 text-sm">
+          <nav v-if="showErrorSummary && invalidFields.length" aria-label="注册错误" class="flex flex-wrap gap-x-2 gap-y-1 text-destructive">
+            <span role="alert" class="w-full font-medium">请检查以下字段</span>
+            <a v-for="[field, label] in invalidFields" :key="field" :href="`#register-${field}`" class="underline underline-offset-4" @click.prevent="focusField(field)">{{ label }}</a>
+          </nav>
+          <p v-else class="text-muted-foreground">验证邮箱后即可创建 BossAnalyze 账号。</p>
+        </div>
       </header>
       <form ref="registrationForm" novalidate :aria-busy="registering" class="flex flex-col gap-5" @submit.prevent="submit">
-        <UiFieldGroup class="gap-4">
-          <UiField :data-invalid="Boolean(errors.name)">
+        <UiFieldGroup class="gap-1">
+          <UiField class="gap-1" :data-invalid="Boolean(errors.name)">
             <UiFieldLabel for="register-name">显示姓名</UiFieldLabel>
-            <UiInput id="register-name" v-model="form.name" maxlength="64" autocomplete="name" placeholder="请输入显示姓名" :disabled="registering" :aria-invalid="Boolean(errors.name)" :aria-describedby="errors.name ? 'register-name-error' : undefined" @blur="validate('name')" @input="errors.name = ''" />
-            <UiFieldError v-if="errors.name" id="register-name-error">{{ errors.name }}</UiFieldError>
+            <UiInput id="register-name" v-model="form.name" required maxlength="64" autocomplete="name" placeholder="请输入显示姓名" :disabled="registering" :aria-invalid="Boolean(errors.name)" :aria-describedby="errors.name ? 'register-name-error' : undefined" @blur="validate('name')" @input="errors.name = ''" />
+            <UiFieldError class="min-h-5" id="register-name-error">{{ errors.name }}</UiFieldError>
           </UiField>
-          <UiField :data-invalid="Boolean(emailError)">
+          <UiField class="gap-1" :data-invalid="Boolean(emailError)">
             <UiFieldLabel for="register-email">邮箱地址</UiFieldLabel>
-            <UiInput id="register-email" v-model="form.email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" :disabled="registering" :aria-invalid="Boolean(emailError)" :aria-describedby="emailError ? 'register-email-error' : undefined" @blur="validEmail()" @input="errors.email = ''" />
-            <UiFieldError v-if="emailError" id="register-email-error">{{ emailError }}</UiFieldError>
+            <UiInput id="register-email" v-model="form.email" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com" :disabled="registering" :aria-invalid="Boolean(emailError)" :aria-describedby="emailError ? 'register-email-error' : undefined" @blur="validEmail()" @input="errors.email = ''" />
+            <UiFieldError class="min-h-5" id="register-email-error">{{ emailError }}</UiFieldError>
           </UiField>
-          <UiField :data-invalid="Boolean(codeError)">
+          <UiField class="gap-1" :data-invalid="Boolean(codeError)">
             <UiFieldLabel for="register-code">邮箱验证码</UiFieldLabel>
             <div class="flex gap-2">
-              <UiInput id="register-code" v-model="form.code" class="min-w-0" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" :disabled="registering" :aria-invalid="Boolean(codeError)" :aria-describedby="[codeError ? 'register-code-error' : 'register-code-help', codeCleared ? 'register-code-cleared' : ''].filter(Boolean).join(' ')" @blur="validate('code')" @input="clearCodeFeedback" />
+              <UiInput id="register-code" v-model="form.code" class="min-w-0" required maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" :disabled="registering" :aria-invalid="Boolean(codeError)" :aria-describedby="[codeError ? 'register-code-error' : 'register-code-help', codeCleared ? 'register-code-cleared' : ''].filter(Boolean).join(' ')" @blur="validate('code')" @input="clearCodeFeedback" />
               <UiButton type="button" variant="outline" class="tabular-nums" :disabled="registering || sending || remaining > 0" @click="send">
                 {{ sending ? '正在发送…' : remaining ? `${remaining}s 后重发` : '获取验证码' }}
               </UiButton>
             </div>
             <UiFieldError v-if="codeError" id="register-code-error">{{ codeError }}</UiFieldError>
-            <p v-else id="register-code-help" class="text-xs text-muted-foreground">验证码发送后 1 分钟内有效。</p>
+            <p v-else id="register-code-help" class="min-h-5 text-xs leading-5 text-muted-foreground">验证码发送后 1 分钟内有效。</p>
             <p v-if="codeCleared" id="register-code-cleared" role="status" class="text-xs text-muted-foreground">邮箱已变更，原验证码已清空。请使用当前邮箱的验证码。</p>
             <p v-if="remaining" role="status" class="text-sm text-muted-foreground [overflow-wrap:anywhere]">验证码已发送至 {{ email }}。</p>
             <UiAlert v-if="sendIssue && !sendIssue.field" role="alert" variant="destructive"><UiAlertDescription>{{ sendIssue.message }}</UiAlertDescription></UiAlert>
           </UiField>
-          <UiField :data-invalid="Boolean(errors.password)">
+          <UiField class="gap-1" :data-invalid="Boolean(errors.password)">
             <UiFieldLabel for="register-password">登录密码</UiFieldLabel>
-            <AuthPasswordInput id="register-password" v-model="form.password" label="登录密码" maxlength="64" autocomplete="new-password" placeholder="8–64 个字符" :disabled="registering" :aria-invalid="Boolean(errors.password)" :aria-describedby="errors.password ? 'register-password-error' : undefined" @blur="validatePassword" @input="errors.password = ''" />
-            <UiFieldError v-if="errors.password" id="register-password-error">{{ errors.password }}</UiFieldError>
+            <AuthPasswordInput id="register-password" v-model="form.password" label="登录密码" required maxlength="64" autocomplete="new-password" placeholder="8–64 个字符" :disabled="registering" :aria-invalid="Boolean(errors.password)" :aria-describedby="errors.password ? 'register-password-error' : undefined" @blur="validatePassword" @input="errors.password = ''" />
+            <UiFieldError class="min-h-5" id="register-password-error">{{ errors.password }}</UiFieldError>
           </UiField>
-          <UiField :data-invalid="Boolean(errors.confirmation)">
+          <UiField class="gap-1" :data-invalid="Boolean(errors.confirmation)">
             <UiFieldLabel for="register-confirmation">确认密码</UiFieldLabel>
-            <AuthPasswordInput id="register-confirmation" v-model="form.confirmation" label="确认密码" maxlength="64" autocomplete="new-password" placeholder="再次输入登录密码" :disabled="registering" :aria-invalid="Boolean(errors.confirmation)" :aria-describedby="errors.confirmation ? 'register-confirmation-error' : undefined" @blur="validate('confirmation')" @input="errors.confirmation = ''" />
-            <UiFieldError v-if="errors.confirmation" id="register-confirmation-error">{{ errors.confirmation }}</UiFieldError>
+            <AuthPasswordInput id="register-confirmation" v-model="form.confirmation" label="确认密码" required maxlength="64" autocomplete="new-password" placeholder="再次输入登录密码" :disabled="registering" :aria-invalid="Boolean(errors.confirmation)" :aria-describedby="errors.confirmation ? 'register-confirmation-error' : undefined" @blur="validate('confirmation')" @input="errors.confirmation = ''" />
+            <UiFieldError class="min-h-5" id="register-confirmation-error">{{ errors.confirmation }}</UiFieldError>
           </UiField>
         </UiFieldGroup>
         <UiAlert v-if="error" role="alert" variant="destructive"><UiAlertDescription>{{ error }}</UiAlertDescription></UiAlert>
-        <UiAlert v-if="showErrorSummary && invalidFields.length" variant="destructive">
-          <UiAlertTitle>请检查以下字段</UiAlertTitle>
-          <UiAlertDescription>
-            <ul class="flex flex-wrap gap-x-3 gap-y-1">
-              <li v-for="[field, label] in invalidFields" :key="field">
-                <a :href="`#register-${field}`" class="underline underline-offset-4" @click.prevent="focusField(field)">{{ label }}</a>
-              </li>
-            </ul>
-          </UiAlertDescription>
-        </UiAlert>
         <UiButton type="submit" :disabled="registering || sending" :loading="registering">{{ registering ? '正在注册…' : '完成注册' }}</UiButton>
       </form>
       <p class="text-center text-sm text-muted-foreground">
