@@ -20,7 +20,8 @@ const owner = session.capture()
 const sessionChanged = computed(() => !session.owns(owner))
 const route = useRoute()
 const router = useRouter()
-const mobile = useMediaQuery('(width < 640px)')
+const mobile = useMediaQuery('(max-width: 639.98px)')
+const compactList = useMediaQuery('(max-width: 1023.98px)')
 const filtersExpanded = ref(false)
 const queryRole = Number(route.query.roleId)
 const filters = reactive({
@@ -324,6 +325,9 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           :disabled="pending"
           maxlength="50"
       /></UiField>
+      <UiButton type="submit" variant="outline" size="sm" class="sm:order-1" :aria-disabled="pending || sessionChanged">
+        <RiSearchLine class="hidden size-3.5 sm:block" data-icon="inline-start" aria-hidden="true" />查询
+      </UiButton>
       <UiButton
         v-if="mobile"
         id="users-filter-toggle"
@@ -333,7 +337,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         :aria-expanded="filtersExpanded"
         aria-controls="users-extra-filters"
         @click="filtersExpanded = !filtersExpanded"
-      >筛选<span v-if="extraFilterCount">（{{ extraFilterCount }}）</span></UiButton>
+      >更多筛选<span v-if="extraFilterCount">（{{ extraFilterCount }}）</span></UiButton>
       <div
         v-show="!mobile || filtersExpanded"
         id="users-extra-filters"
@@ -367,17 +371,9 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             ></UiRadioGroup
           ></UiField
         >
-        <div class="flex gap-2">
-          <UiButton type="submit" variant="outline" size="sm" :aria-disabled="pending || sessionChanged"
-            ><RiSearchLine
-              class="size-3.5"
-              data-icon="inline-start"
-              aria-hidden="true"
-            />查询</UiButton
-          ><UiButton variant="outline" type="button" size="sm" :disabled="pending" @click="reset"
-            >重置</UiButton
-          >
-        </div>
+        <UiButton variant="outline" type="button" size="sm" class="sm:order-2" :disabled="pending" @click="reset">
+          重置
+        </UiButton>
       </div>
     </form>
 
@@ -446,7 +442,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           >新增用户</UiButton
         >
       </div>
-      <ul v-else-if="mobile" aria-label="用户账户" class="divide-y divide-border">
+      <ul v-else-if="compactList" aria-label="用户账户" class="divide-y divide-border">
         <li v-for="user in users" :key="user.id">
           <button
             type="button"
@@ -458,7 +454,12 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               <UiAvatarFallback>{{ user.name.slice(0, 1) || '?' }}</UiAvatarFallback>
             </UiAvatar>
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm font-medium">{{ user.name || '未命名用户' }}</span>
+              <span class="flex flex-wrap items-baseline gap-x-2">
+                <span class="break-all text-sm font-medium">{{ user.name || '未命名用户' }}</span>
+                <span class="break-all text-xs text-muted-foreground">
+                  {{ user.roleName || (user.roleId ? `角色 #${user.roleId}` : '未分配角色') }}
+                </span>
+              </span>
               <span class="block truncate text-xs text-muted-foreground">{{ user.email || '未填写邮箱' }}</span>
             </span>
             <StatusBadge
@@ -474,7 +475,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         <UiTableHeader
           ><UiTableRow class="border-b-[0.5px]"
             ><UiTableHead class="h-8 px-3 text-xs">用户</UiTableHead
-            ><UiTableHead class="hidden h-8 px-3 text-xs md:table-cell">角色</UiTableHead
+            ><UiTableHead class="h-8 px-3 text-xs">角色</UiTableHead
             ><UiTableHead class="h-8 px-3 text-center text-xs">状态</UiTableHead
             ><UiTableHead class="hidden h-8 px-3 text-right text-xs xl:table-cell">创建日期</UiTableHead
             ><UiTableHead
@@ -509,13 +510,10 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                   <p class="truncate text-xs leading-4 text-muted-foreground" :title="user.email || '未填写邮箱'">
                     {{ user.email || '未填写邮箱' }}
                   </p>
-                  <p class="text-xs leading-4 text-muted-foreground md:hidden">
-                    {{ user.roleName || '未分配角色' }}
-                  </p>
                 </div>
               </div></UiTableCell
             >
-            <UiTableCell class="hidden px-3 md:table-cell"
+            <UiTableCell class="px-3"
               ><span
                 class="block max-w-48 truncate"
                 :title="user.roleName || (user.roleId ? `角色 #${user.roleId}` : '未分配')"
@@ -626,7 +624,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       :reload-roles="refreshRoles"
       @close-auto-focus="restoreSheetFocus"
     >
-      <template v-if="mobile && selected" #detail-actions>
+      <template v-if="compactList && selected" #detail-actions>
         <UiButton :disabled="editingUnavailable" @click="openEditor($event, 'edit', selected)">编辑</UiButton>
         <UiButton
           variant="outline"
