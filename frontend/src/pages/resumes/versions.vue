@@ -11,7 +11,7 @@ import { useSession } from '@/composables/useSession'
 import { useResumeImages } from '@/composables/useResumeImages'
 import { restoreActionFocus } from '@/lib/rbac-mutations'
 import {
-  countDuplicateCommits, resumeAssetNames, resumeFirstParentRelation, resumeLineDiff, resumeMainline, resumePreview, resumeReadMessage, resumeTime,
+  countDuplicateCommits, resumeAssetNames, resumeComparison, resumeFirstParentRelation, resumeLineDiff, resumeMainline, resumePreview, resumeReadMessage, resumeTime,
   resumeWriteConflict, shortCommit,
 } from '@/lib/resumes'
 import ResumePreview from '@/components/resumes/ResumePreview.vue'
@@ -32,6 +32,7 @@ const router = useRouter()
 const session = useSession()
 const id = computed(() => String(route.params.id))
 const editPath = computed(() => '/resumes/' + id.value + '/edit')
+const fromList = computed(() => route.query.from === 'list')
 const mobile = useMediaQuery('(max-width: 767px)')
 const record = shallowRef<ResumeRecord | null>(null)
 const history = shallowRef<ResumeCommit[]>([])
@@ -57,6 +58,8 @@ const filter = ref('')
 const mode = ref<'all' | 'recent'>('all')
 const advancedOpen = ref(false)
 const rangeForm = ref<HTMLElement | null>(null)
+const diffList = ref<HTMLElement | null>(null)
+const changeIndex = ref(0)
 const busy = ref('')
 const loadError = ref('')
 const detailError = ref('')
@@ -179,6 +182,21 @@ async function readRecent() {
   }
 }
 
+function versionLabel(commit: ResumeCommit) {
+  return [resumeTime(commit.commitTime), commit.branch || '—', shortCommit(commit.id)].join(' · ')
+}
+
+function showChange(index: number) {
+  changeIndex.value = index
+  const list = diffList.value
+  const line = lineDiff.value?.changes[index]
+  if (!list || line === undefined) return
+  const row = list.children[line] as HTMLElement
+  list.scrollTop = row.offsetTop - list.clientHeight / 3
+  row.scrollIntoView({ block: 'nearest' })
+  row.focus({ preventScroll: true })
+}
+
 async function readRange() {
   if (from.value === to.value || busy.value) return
   const start = history.value.find(item => item.id === from.value)
@@ -186,14 +204,27 @@ async function readRange() {
   if (!start || !end) return
   detailError.value = ''
   range.value = null
-  comparison.value = { from: start, to: end }
-  if (rangeRelation.value !== 'forward') return
+  changeIndex.value = 0
+  comparison.value = resumeComparison(start, end, history.value)
+  void nextTick(() => {
+    if (lineDiff.value?.changes.length) {
+      diffList.value?.scrollIntoView({ block: 'nearest' })
+      showChange(0)
+    } else {
+      rangeForm.value?.scrollIntoView({ block: 'start' })
+    }
+  })
+  if (rangeRelation.value === 'separate') return
+  const { from: baseline, to: result } = comparison.value
+  const reverse = rangeRelation.value === 'reverse'
   const generation = revision
   busy.value = 'range'
   const key = id.value
   const owner = session.capture()
   try {
-    const commits = await resumeHistory(key, false, { fromCommit: start.id, toCommit: end.id })
+    const commits = await resumeHistory(key, false, {
+      fromCommit: reverse ? result.id : baseline.id, toCommit: reverse ? baseline.id : result.id,
+    })
     if (generation === revision && key === id.value && session.owns(owner)) range.value = commits
   } catch {
     if (generation === revision) detailError.value = '暂时无法读取版本区间。'
@@ -240,19 +271,20 @@ function showSnapshot(commit: ResumeCommit, event: MouseEvent) {
 }
 
 function pickCompare(commit: ResumeCommit) {
-  if (from.value === commit.id) return
-  if (!from.value || to.value) {
+  if (from.value === commit.id) from.value = ''
+  else if (to.value === commit.id) to.value = ''
+  else if (!from.value) from.value = commit.id
+  else if (!to.value) to.value = commit.id
+  else {
     from.value = commit.id
     to.value = ''
-  } else {
-    to.value = commit.id
   }
-  void nextTick(() => {
-    const form = rangeForm.value
-    if (!form) return
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    form.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'instant' : 'smooth' })
-  })
+  if (from.value && to.value) {
+    void nextTick(() => {
+      rangeForm.value?.scrollIntoView({ block: 'start' })
+      rangeForm.value?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus({ preventScroll: true })
+    })
+  }
 }
 
 function rememberRowMenu(event: Event) {
@@ -334,7 +366,7 @@ async function submit() {
 <template>
   <section class="flex min-w-0 flex-col gap-3" aria-labelledby="resume-versions-title">
     <header class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <UiButton as-child variant="ghost" size="sm" class="-ml-2 h-7 px-2 text-xs"><RouterLink :to="editPath"><RiArrowLeftLine data-icon="inline-start" />返回编辑器</RouterLink></UiButton>
+      <UiButton as-child variant="ghost" size="sm" class="-ml-2 h-7 px-2 text-xs"><RouterLink :to="fromList ? '/resumes' : editPath"><RiArrowLeftLine data-icon="inline-start" />{{ fromList ? '返回列表' : '返回编辑器' }}</RouterLink></UiButton>
       <h1 id="resume-versions-title" ref="mainHeading" tabindex="-1" class="text-2xl font-semibold tracking-tight">版本历史</h1>
       <p v-if="record" class="min-w-0 flex-1 truncate text-xs text-muted-foreground" :title="record.title">
         <span class="font-medium text-foreground">{{ record.title }}</span>
@@ -379,7 +411,7 @@ async function submit() {
     </UiAlert>
     <p v-if="feedback" role="status" class="text-xs text-muted-foreground">{{ feedback }}</p>
     <UiSkeleton v-if="busy === 'load' && !record" role="status" aria-label="正在读取版本历史" class="h-64" />
-    <div v-if="record" class="grid min-w-0 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div v-if="record" class="flex min-w-0 flex-col gap-3">
       <section aria-labelledby="commit-list-title" class="flex min-w-0 flex-col border bg-card">
         <header class="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b px-2.5 py-1.5">
           <div class="flex items-baseline gap-1.5">
@@ -407,14 +439,14 @@ async function submit() {
               </div>
               <p class="mt-1 flex min-w-0 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground">
                 <span class="shrink-0 font-mono" :title="item.id">版本 {{ shortCommit(item.id) }}</span>
-                <span v-if="advancedOpen" class="min-w-0 truncate" :title="item.branch ?? undefined">{{ item.branch ?? '—' }}</span>
+                <span class="min-w-0 truncate" :title="item.branch ?? undefined">{{ item.branch ?? '—' }}</span>
                 <span v-if="item.author" class="min-w-0 truncate" :title="item.author">{{ item.author }}</span>
                 <time class="shrink-0 tabular-nums" :datetime="item.commitTime === undefined ? undefined : String(item.commitTime)">{{ resumeTime(item.commitTime) }}</time>
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-1 sm:shrink-0">
               <UiButton variant="outline" size="sm" @click="showSnapshot(item, $event)">查看内容</UiButton>
-              <UiButton variant="outline" size="sm" :disabled="Boolean(busy)" :aria-pressed="from === item.id || to === item.id" @click="pickCompare(item)">比较</UiButton>
+              <UiButton :variant="from === item.id || to === item.id ? 'secondary' : 'outline'" size="sm" :disabled="Boolean(busy)" :aria-pressed="from === item.id || to === item.id" @click="pickCompare(item)">比较</UiButton>
               <UiDropdownMenu>
                 <UiDropdownMenuTrigger as-child>
                   <UiButton variant="ghost" size="sm" :disabled="Boolean(busy)"
@@ -455,56 +487,67 @@ async function submit() {
         </ol>
       </section>
 
-      <form ref="rangeForm" aria-labelledby="commit-range-title" class="flex min-w-0 flex-col border bg-card xl:h-full" @submit.prevent="readRange">
+      <form ref="rangeForm" aria-labelledby="commit-range-title" class="flex min-w-0 flex-col scroll-mt-16 border bg-card" @submit.prevent="readRange">
         <header class="flex min-h-10 items-center border-b px-2.5 py-1.5">
           <h2 id="commit-range-title" class="text-sm font-semibold">比较版本</h2>
         </header>
         <div class="flex flex-1 flex-col gap-2 p-2.5">
-          <p class="text-xs leading-normal text-muted-foreground">选择两个版本查看正文差异。也可以先点版本旁的“比较”，再点另一个版本。</p>
-          <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
+          <p class="text-xs leading-normal text-muted-foreground">选择两个版本，按保存时间从早到晚比较。时间相同或缺失时，优先按前后关系排序。</p>
+          <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             <UiField class="gap-1">
-              <UiFieldLabel for="range-from" class="text-xs">较早版本</UiFieldLabel>
-              <UiSelect id="range-from" v-model="from" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">版本 {{ shortCommit(item.id) }} · {{ item.message }}</option></UiSelect>
+              <UiFieldLabel for="range-from" class="text-xs">版本 A</UiFieldLabel>
+              <UiSelect id="range-from" v-model="from" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">{{ versionLabel(item) }} · {{ item.message }}</option></UiSelect>
             </UiField>
             <UiField class="gap-1">
-              <UiFieldLabel for="range-to" class="text-xs">较晚版本</UiFieldLabel>
-              <UiSelect id="range-to" v-model="to" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">版本 {{ shortCommit(item.id) }} · {{ item.message }}</option></UiSelect>
+              <UiFieldLabel for="range-to" class="text-xs">版本 B</UiFieldLabel>
+              <UiSelect id="range-to" v-model="to" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">{{ versionLabel(item) }} · {{ item.message }}</option></UiSelect>
             </UiField>
           </div>
-          <UiButton type="submit" variant="outline" size="sm" class="w-full" :disabled="Boolean(busy) || !from || !to || from === to">比较</UiButton>
+          <UiButton type="submit" size="sm" class="self-start" :disabled="Boolean(busy) || !from || !to || from === to">比较</UiButton>
           <p v-if="rangeRelation === 'separate'" role="status" class="text-xs">两个版本不在同一条版本线上。下方仍可比较正文。</p>
-          <p v-else-if="rangeRelation === 'reverse'" role="status" class="text-xs">较晚版本是较早版本的前序版本。交换两个版本可查看区间记录。</p>
-          <div v-if="range" role="status" class="flex flex-col gap-1 text-xs">
-            共 {{ range.length }} 个版本
-            <ul class="flex max-h-24 flex-col gap-0.5 overflow-auto text-xs text-muted-foreground">
-              <li v-for="(item, index) in range" :key="index" class="break-words">版本 {{ shortCommit(item.id) }} · {{ item.message }}</li>
-            </ul>
-          </div>
+          <p v-else-if="rangeRelation === 'reverse'" role="status" class="text-xs">时间顺序与版本沿革相反，区间记录按版本沿革显示。</p>
           <section v-if="lineDiff" aria-labelledby="line-diff-title" class="flex min-w-0 flex-col gap-1.5 text-xs">
-            <h3 id="line-diff-title" class="text-sm font-medium">正文逐行对比</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 id="line-diff-title" class="text-sm font-medium">正文逐行对比</h3>
+              <span role="status">{{ lineDiff.changes.length ? `第 ${changeIndex + 1} / ${lineDiff.changes.length} 处变化` : '正文相同' }}</span>
+              <template v-if="lineDiff.changes.length > 1">
+                <UiButton type="button" variant="outline" size="sm" :disabled="!changeIndex" @click="showChange(changeIndex - 1)">上一处</UiButton>
+                <UiButton type="button" variant="outline" size="sm" :disabled="changeIndex >= lineDiff.changes.length - 1" @click="showChange(changeIndex + 1)">下一处</UiButton>
+              </template>
+            </div>
+            <p v-if="comparison" class="flex flex-wrap gap-2 wrap-anywhere tabular-nums">
+              <span>基准 {{ versionLabel(comparison.from) }}</span>
+              <span>→ 对比 {{ versionLabel(comparison.to) }}</span>
+            </p>
             <p v-if="lineDiff.limited" class="text-xs text-muted-foreground">改动区间较大，中间部分按整段删除和新增显示。</p>
             <p v-if="!lineDiff.lines.length" class="text-muted-foreground">两份正文均为空。</p>
-            <ul v-else tabindex="0" aria-label="逐行正文差异" class="max-h-64 overflow-auto border font-mono text-xs">
-              <li v-for="(line, index) in lineDiff.lines" :key="index" class="flex gap-2 px-2 py-0.5" :class="lineColors[line.kind]">
+            <ul v-else ref="diffList" tabindex="0" aria-label="逐行正文差异" class="relative max-h-[55dvh] scroll-mt-36 overflow-auto border font-mono text-sm">
+              <li v-for="(line, index) in lineDiff.lines" :key="index" tabindex="-1" class="relative flex gap-2 px-2 py-0.5 focus:outline-2 focus:-outline-offset-2 focus:outline-ring" :class="lineColors[line.kind]">
                 <span aria-hidden="true" class="w-3 shrink-0 whitespace-pre">{{ lineMarkers[line.kind] }}</span>
                 <span class="sr-only">{{ lineLabels[line.kind] }}</span>
                 <span class="min-w-0 whitespace-pre-wrap wrap-anywhere">{{ line.text }}</span>
               </li>
             </ul>
           </section>
+          <div v-if="range" role="status" class="flex flex-col gap-1 text-xs">
+            共 {{ range.length }} 个版本
+            <ul class="flex max-h-24 flex-col gap-0.5 overflow-auto text-xs text-muted-foreground">
+              <li v-for="(item, index) in range" :key="index" class="break-words">版本 {{ shortCommit(item.id) }} · {{ item.message }}</li>
+            </ul>
+          </div>
         </div>
       </form>
     </div>
 
     <UiSheet :open="panel !== null" @update:open="!$event && (panel = null)">
-      <UiSheetContent :side="mobile ? 'bottom' : 'right'" class="max-h-[85dvh] w-full overflow-auto sm:max-w-xl" @close-auto-focus="restoreActionFocus($event, panelTrigger, mainHeading)">
-        <UiSheetHeader>
+      <UiSheetContent :side="mobile ? 'bottom' : 'right'" :class="panel === 'snapshot' ? 'max-h-dvh overflow-hidden data-[side=bottom]:h-dvh data-[side=right]:w-full data-[side=right]:sm:max-w-4xl' : 'max-h-[85dvh] w-full overflow-auto sm:max-w-xl'" @close-auto-focus="restoreActionFocus($event, panelTrigger, mainHeading)">
+        <UiSheetHeader class="max-h-[25dvh] shrink-0 overflow-auto wrap-anywhere">
           <UiSheetTitle>{{ panel === 'snapshot' ? '查看版本内容' : selection ? '版本诊断' : '完整性检查' }}</UiSheetTitle>
           <UiSheetDescription>{{ selection ? '版本 ' + shortCommit(selection.id) + ' · ' + (selection.message ?? '') : '检查当前版本、版本线及版本引用。' }}</UiSheetDescription>
         </UiSheetHeader>
-        <div class="flex flex-col gap-4 px-4 pb-6">
-          <ResumePreview v-if="panel === 'snapshot' && selection" :content="selection.content ?? ''" :images="images" :theme-id="record?.themeId" />
-          <dl v-else-if="selection && debug" class="flex flex-col gap-2 text-sm">
+        <ResumePreview v-if="panel === 'snapshot' && selection" reader :content="selection.content ?? ''" :images="images" :theme-id="record?.themeId" />
+        <div v-else class="flex flex-col gap-4 px-4 pb-6">
+          <dl v-if="selection && debug" class="flex flex-col gap-2 text-sm">
             <div>版本存在 · {{ debug.commitExists === true ? '是' : '否' }}</div>
             <div>前序版本数 · {{ typeof debug.parentCount === 'number' ? debug.parentCount : '—' }}</div>
             <div>当前版本线 · {{ typeof debug.currentBranch === 'string' ? debug.currentBranch : '—' }}</div>
