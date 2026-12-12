@@ -128,11 +128,12 @@ test('minute heatmap renders six rows of exact timestamps and keeps arrow moveme
   })
   installComponents(hourlyApp, ui)
   const hourlyHtml = await renderToString(hourlyApp)
-  assert.ok(hourlyHtml.match(/<table class="([^"]+)"/)?.[1].split(' ')
-    .includes('max-sm:min-w-[28rem]'))
+  const tableClasses = hourlyHtml.match(/<table class="([^"]+)"/)?.[1].split(' ')
+  assert.ok(tableClasses?.includes('max-lg:min-w-[42rem]'))
+  assert.ok(tableClasses?.includes('pointer-coarse:min-w-[42rem]'))
   assert.ok(hourlyHtml.match(/<th scope="col" class="([^"]+)">日期<\/th>/)?.[1].split(' ')
     .includes('w-11'))
-  assert.match(hourlyHtml, /<p class="[^"]*\bsm:hidden">左右滑动查看更多时间<\/p>/)
+  assert.match(hourlyHtml, /<p class="[^"]*\bmd:hidden">左右滑动查看更多时间<\/p>/)
 })
 
 test('browser distribution preserves the distinct categories published in a snapshot', () => {
