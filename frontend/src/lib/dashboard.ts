@@ -21,6 +21,7 @@ export interface DashboardSnapshot {
   browsers: CountRow[]
   countries: CountRow[]
   otherSources: CountRow[]
+  missingInternalBreakdown: boolean
   methods: CountRow[]
 }
 
@@ -125,6 +126,7 @@ export function dashboardSnapshot(value: unknown): DashboardSnapshot | null {
     browsers: distribution(value.deviceStats.browsers ?? {}),
     countries: sources.filter(row => knownRegion(row.label)),
     otherSources: sources.filter(row => !knownRegion(row.label)),
+    missingInternalBreakdown: visits > 0 && !sources.some(row => internalNetwork(row.label)),
     methods: httpMethodDistribution(value.httpMethodStatistics),
   }
 }

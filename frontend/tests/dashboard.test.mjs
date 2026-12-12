@@ -207,10 +207,28 @@ test('internal traffic is listed separately and never increases geographic cover
   })
   assert.deepEqual(snapshot.countries, [{ label: '中国', count: 55 }])
   assert.deepEqual(snapshot.otherSources, [{ label: '局域网', count: 30 }, { label: '未知', count: 5 }])
+  assert.equal(snapshot.missingInternalBreakdown, false)
   assert.equal(data.known, 1)
   assert.equal(data.internalVisits, 40)
   assert.deepEqual(data.countries.map(row => row.name), ['中国', 'Unknown'])
   assert.equal(data.records.reduce((sum, row) => sum + row.count, 0), 100)
+})
+
+test('dashboard flags a missing internal breakdown without attributing unclassified visits to the network', () => {
+  const empty = dashboardSnapshot({ ...fixture, geoStats: { countryStats: {} } })
+  assert.equal(empty.missingInternalBreakdown, true)
+  assert.deepEqual(empty.otherSources, [])
+
+  const partial = dashboardSnapshot({
+    ...fixture,
+    geoStats: { countryStats: { 中国: { visits: 60 }, 未定位: { visits: 12 } } },
+  })
+  assert.equal(partial.missingInternalBreakdown, true)
+  assert.deepEqual(partial.otherSources, [{ label: '未定位', count: 12 }])
+  assert.equal(visitShare(partial.otherSources[0].count, partial.visits), 5)
+
+  const zero = dashboardSnapshot({ ...fixture, overview: { totalVisits: 0, uniqueVisitors: 0 } })
+  assert.equal(zero.missingInternalBreakdown, false)
 })
 
 test('IP counts group cities within each country and retain province and network metadata', () => {
