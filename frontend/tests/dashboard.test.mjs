@@ -53,7 +53,8 @@ test('the trend renders the previous hourly average only when both windows are c
     return renderToString(app)
   }
   const complete = await render(hours)
-  assert.match(complete, /占图内峰值 100\.0%（3 次）/)
+  assert.match(complete, /最近 24 个有记录的小时 · 缺小时不补零/)
+  assert.match(complete, /占当前窗口峰值 100\.0%（3 次）/)
   assert.match(complete, /小时记录未标注时区/)
   assert.match(complete, /2026-10-31 00:00 至 2026-10-31 23:00/)
   assert.match(complete, /前 24 小时均值 6 次 \/ 小时/)

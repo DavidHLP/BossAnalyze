@@ -5,7 +5,14 @@ import { useElementSize } from '@vueuse/core'
 import { degreeLabel, scatterData } from '@/lib/recruitment'
 import type { JobSample } from '@/lib/recruitment'
 
-const props = defineProps<{ jobs: JobSample[]; x: string; y: string }>()
+const props = defineProps<{
+  jobs: JobSample[]
+  x: string
+  y: string
+  mobile: boolean
+  selected: { x: number; y: number } | null
+}>()
+const details = defineModel<boolean>('details', { required: true })
 const emit = defineEmits<{ select: [point: { x: number; y: number }] }>()
 const plot = computed(() => scatterData(props.jobs, props.x, props.y))
 const plotFrame = useTemplateRef<HTMLElement>('plotFrame')
@@ -104,13 +111,13 @@ function pointKey(event: KeyboardEvent, index: number) {
   const next = Math.max(0, Math.min(last, targets[event.key]!))
   if (event.key === 'Enter' || event.key === ' ') activatePoint(next)
   else focusPoint(next)
-  plotFrame.value?.querySelector<SVGCircleElement>(`[data-point="${next}"]`)?.focus()
+  plotFrame.value?.querySelector<SVGCircleElement>(`[data-point="${next}"]`)?.focus({ preventScroll: true })
 }
 </script>
 
 <template>
   <div v-if="plot.valid" class="space-y-1 px-3 pt-1 pb-1.5">
-    <div class="flex min-w-0 items-center gap-2 text-xs">
+    <div v-show="mobile || !details" class="flex min-w-0 items-center gap-2 text-xs">
       <p v-if="active" class="min-w-0 flex-1 wrap-anywhere rounded-md border bg-card px-2 py-0.5" aria-live="polite">
         <span class="font-mono tabular-nums">{{ pointDescription(active) }}</span>
       </p>
@@ -119,15 +126,15 @@ function pointKey(event: KeyboardEvent, index: number) {
       </p>
       <p
         class="shrink-0 font-mono tabular-nums text-muted-foreground"
-        :title="`最多绘制 ${number.format(plot.groupLimit)} 组坐标，完整分组见下方明细。`"
+        :title="`最多绘制 ${number.format(plot.groupLimit)} 组坐标，完整分组见坐标明细。`"
       >{{ number.format(plot.points.length) }} / {{ number.format(plot.groups) }} 组</p>
     </div>
-    <div ref="plotFrame" class="min-w-0">
+    <div v-show="mobile || !details" ref="plotFrame" class="min-w-0">
       <svg
         :viewBox="`0 0 ${plotWidth} 190`"
         class="block h-[190px] w-full text-muted-foreground"
         role="group"
-        :aria-label="`${plot.xLabel}与${plot.yLabel}散点图。用方向键查看绘制点，全部坐标见下方分组明细。`"
+        :aria-label="`${plot.xLabel}与${plot.yLabel}散点图。用方向键查看绘制点，全部坐标见坐标明细。`"
       >
         <g aria-hidden="true" class="font-mono tabular-nums" font-size="12">
           <line :x1="left" :y1="bottom" :x2="right" :y2="bottom" class="stroke-border" />
@@ -167,9 +174,10 @@ function pointKey(event: KeyboardEvent, index: number) {
           :r="bubbleRadius(point.count)"
           :tabindex="tabPoint === index ? 0 : -1"
           :aria-label="pointDescription(point)"
+          :aria-pressed="selected?.x === point.x && selected.y === point.y"
           :aria-current="currentPoint === index ? 'true' : undefined"
           role="button"
-          class="fill-chart-1 stroke-card outline-none hover:fill-chart-2 aria-[current=true]:fill-chart-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          class="fill-chart-1 stroke-card outline-none hover:fill-chart-2 aria-[current=true]:fill-chart-2 aria-pressed:stroke-foreground aria-pressed:stroke-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           @mouseenter="currentPoint = index"
           @focus="focusPoint(index)"
           @click="activatePoint(index)"
@@ -188,7 +196,7 @@ function pointKey(event: KeyboardEvent, index: number) {
         />
       </svg>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+    <div v-show="mobile || !details" class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       <p title="最多等间隔绘制 1,000 组坐标。相同坐标合并，圆点大小和数值表示样本量。">相同坐标合并 · 圆点大小表示样本量</p>
       <ul aria-label="气泡样本量" class="flex items-center gap-3 font-mono tabular-nums">
         <li v-for="count in legend" :key="count" class="flex items-center gap-1">
@@ -199,15 +207,23 @@ function pointKey(event: KeyboardEvent, index: number) {
         </li>
       </ul>
     </div>
-    <details class="group border-t pt-1">
-      <summary class="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-sm text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+    <div v-if="!mobile" class="flex items-center justify-between gap-2 border-t pt-1">
+      <UiButton variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="details = !details">
+        {{ details ? '散点图' : '坐标明细' }}
+      </UiButton>
+      <span class="mr-auto text-xs text-muted-foreground">全部 {{ number.format(plot.groups) }} 组</span>
+      <slot />
+    </div>
+    <component :is="mobile ? 'details' : 'div'" v-show="mobile || details" class="group" :class="{ 'border-t pt-1': mobile }">
+      <summary v-if="mobile" class="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-sm text-xs font-semibold focus-visible:outline-2 focus-visible:outline-ring">
         <RiArrowDownSLine class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
         <span>全量坐标分组明细</span>
         <span class="font-normal text-muted-foreground group-open:hidden">全部 {{ number.format(plot.groups) }} 组</span>
       </summary>
       <div
         :key="page" role="region" aria-label="当前页坐标分组"
-        class="mt-2 min-w-0 rounded-md border [&>[data-slot=table-container]]:max-h-[50dvh]"
+        class="min-w-0 rounded-md border"
+        :class="mobile ? 'mt-2 [&>[data-slot=table-container]]:max-h-[50dvh]' : '[&>[data-slot=table-container]]:max-h-44'"
       >
         <UiTable class="text-sm">
           <UiTableCaption class="sr-only">全部坐标分组及样本数，每页 {{ pageSize }} 组</UiTableCaption>
@@ -216,6 +232,7 @@ function pointKey(event: KeyboardEvent, index: number) {
               <UiTableHead class="h-6 text-right">{{ plot.xLabel }}</UiTableHead>
               <UiTableHead class="h-6 text-right">{{ plot.yLabel }}</UiTableHead>
               <UiTableHead class="h-6 text-right">样本数</UiTableHead>
+              <UiTableHead v-if="!mobile" class="h-6 text-right">职位</UiTableHead>
             </UiTableRow>
           </UiTableHeader>
           <UiTableBody>
@@ -223,6 +240,14 @@ function pointKey(event: KeyboardEvent, index: number) {
               <UiTableCell class="py-1 text-right font-mono tabular-nums">{{ coordinate(x, point.x) }}</UiTableCell>
               <UiTableCell class="py-1 text-right font-mono tabular-nums">{{ coordinate(y, point.y) }}</UiTableCell>
               <UiTableCell class="py-1 text-right font-mono tabular-nums">{{ number.format(point.count) }}</UiTableCell>
+              <UiTableCell v-if="!mobile" class="py-1 text-right">
+                <UiButton
+                  size="sm" variant="outline" class="h-7 text-xs"
+                  :aria-label="`筛选 ${pointDescription(point)}`"
+                  :aria-pressed="selected?.x === point.x && selected.y === point.y"
+                  @click="emit('select', point)"
+                >{{ selected?.x === point.x && selected.y === point.y ? '已选' : '筛选' }}</UiButton>
+              </UiTableCell>
             </UiTableRow>
           </UiTableBody>
         </UiTable>
@@ -272,7 +297,7 @@ function pointKey(event: KeyboardEvent, index: number) {
           <UiButton type="submit" size="sm" variant="outline">前往</UiButton>
         </form>
       </div>
-    </details>
+    </component>
   </div>
   <p v-else class="py-12 text-center text-sm text-muted-foreground">
     当前样本没有可绘制的坐标，原始信息可在列表中查看。

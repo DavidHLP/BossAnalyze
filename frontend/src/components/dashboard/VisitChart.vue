@@ -95,6 +95,9 @@ function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivEle
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <h2 class="text-base font-semibold">访问趋势</h2>
         <UiCardDescription class="text-xs">最近 24 个有记录的小时 · 缺小时不补零</UiCardDescription>
+        <p v-if="active" class="basis-full text-xs leading-5 text-muted-foreground">
+          {{ timeRange(rows) }} · 小时记录未标注时区
+        </p>
       </div>
       <div
         v-if="active"
@@ -104,14 +107,11 @@ function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivEle
         <span>已选中</span>
         <span class="font-mono tabular-nums">{{ active.label }}:00</span>
         <span><strong class="font-mono tabular-nums">{{ number.format(active.count) }}</strong> 次访问</span>
-        <span v-if="peak" class="font-semibold tabular-nums">占图内峰值 {{ formatPercentage(visitShare(active.count, peak)) }}（{{ number.format(peak) }} 次）</span>
+        <span v-if="peak" class="font-semibold tabular-nums">占当前窗口峰值 {{ formatPercentage(visitShare(active.count, peak)) }}（{{ number.format(peak) }} 次）</span>
       </div>
     </UiCardHeader>
     <UiCardContent class="px-4">
       <template v-if="active">
-        <p class="mb-2 text-xs leading-5 text-muted-foreground">
-          {{ timeRange(rows) }} · 小时记录未标注时区
-        </p>
         <p v-if="comparison" class="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>最近 24 小时桶 <strong class="font-mono text-foreground">{{ number.format(comparison.currentTotal) }}</strong> 次</span>
           <span>前 24 小时桶 <strong class="font-mono text-foreground">{{ number.format(comparison.previousTotal) }}</strong> 次</span>
@@ -233,7 +233,7 @@ function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivEle
                   <UiTableRow class="bg-muted/50">
                     <UiTableHead class="h-auto py-1.5 text-sm">时段</UiTableHead>
                     <UiTableHead class="h-auto py-1.5 text-right text-sm">访问次数</UiTableHead>
-                    <UiTableHead class="h-auto py-1.5 text-right text-sm">占图内峰值</UiTableHead>
+                    <UiTableHead class="h-auto py-1.5 text-right text-sm">占当前窗口峰值</UiTableHead>
                   </UiTableRow>
                 </UiTableHeader>
                 <UiTableBody>

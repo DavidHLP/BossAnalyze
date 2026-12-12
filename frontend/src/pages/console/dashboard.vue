@@ -85,7 +85,7 @@ onMounted(load)
         <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="font-mono tabular-nums text-foreground">
           {{ snapshotTime(snapshot.generatedAt) }}
         </time>
-        <span>未提供数据截止时间</span>
+        <span>数据截止时间未知</span>
       </p>
     </header>
 
@@ -111,7 +111,7 @@ onMounted(load)
       :aria-busy="pending"
       class="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4"
     >
-      <div v-for="(metric, index) in metrics" :key="metric.title" class="flex min-w-0 flex-col bg-card px-3 py-2 sm:p-4">
+      <div v-for="(metric, index) in metrics" :key="metric.title" class="flex min-w-0 flex-col bg-card px-3 py-2 sm:p-4 xl:py-2">
         <dt class="text-sm font-medium text-muted-foreground">{{ metric.title }}</dt>
         <dd
           class="flex min-h-7 min-w-0 items-center break-words font-mono text-xl font-semibold sm:text-2xl tabular-nums"
@@ -159,29 +159,34 @@ onMounted(load)
           note="按请求次数计算占比"
           :rows="snapshot.methods"
         />
-        <DistributionCard
-          v-if="snapshot.countries.length"
-          compact
-          class="sm:col-span-2 xl:col-span-1"
-          title="国家 / 地区分布"
-          :icon="RiGlobalLine"
-          note="占快照总访问量（含内网）"
-          :rows="snapshot.countries"
-          :total-visits="snapshot.visits"
-        />
-        <DistributionCard
-          v-if="snapshot.otherSources.length"
-          compact
-          title="内网及未定位来源"
-          :icon="RiGlobalLine"
-          note="占快照总访问量（含内网）"
-          :rows="snapshot.otherSources"
-          :total-visits="snapshot.visits"
-        />
-        <p v-if="snapshot.missingInternalBreakdown" class="col-span-full text-sm text-muted-foreground">
-          {{ snapshot.countries.length ? '快照未单列内网访问量。' : '快照未提供可定位的国家或地区，也未单列内网访问量。' }}
-          <RouterLink to="/console/logs" class="text-primary underline underline-offset-4">查看扩展日志中的 IP 地理分布</RouterLink>
-        </p>
+        <section
+          v-if="snapshot.countries.length || snapshot.otherSources.length || snapshot.missingInternalBreakdown"
+          aria-label="地域与内网来源"
+          class="grid min-w-0 content-start gap-3 sm:col-span-2 xl:col-span-1"
+        >
+          <DistributionCard
+            v-if="snapshot.countries.length"
+            compact
+            title="国家 / 地区分布"
+            :icon="RiGlobalLine"
+            note="占快照总访问量（含内网）"
+            :rows="snapshot.countries"
+            :total-visits="snapshot.visits"
+          />
+          <DistributionCard
+            v-if="snapshot.otherSources.length"
+            compact
+            title="内网及未定位来源"
+            :icon="RiGlobalLine"
+            note="占快照总访问量（含内网）"
+            :rows="snapshot.otherSources"
+            :total-visits="snapshot.visits"
+          />
+          <p v-if="snapshot.missingInternalBreakdown" class="text-sm text-muted-foreground">
+            {{ snapshot.countries.length ? '快照未单列内网访问量。' : '快照未提供可定位的国家或地区，也未单列内网访问量。' }}
+            <RouterLink to="/console/logs" class="text-primary underline underline-offset-4">查看扩展日志中的 IP 地理分布</RouterLink>
+          </p>
+        </section>
       </div>
 
       <UiCard class="min-w-0 gap-1 py-1.5">
