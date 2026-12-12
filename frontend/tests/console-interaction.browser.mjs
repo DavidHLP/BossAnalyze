@@ -588,6 +588,7 @@ test('role search Enter only selects a role and explicit creation submits once',
   assert.equal(await picker.inputValue(), '数据分析员')
 
   await create.focus()
+  assert.equal(await picker.inputValue(), '数据分析员', 'selection survives blur after an IME search')
   const keyboardSave = page.waitForResponse(createUrl)
   await page.keyboard.press('Enter')
   assert.equal((await keyboardSave).status(), 200)
