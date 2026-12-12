@@ -32,7 +32,7 @@ const breadcrumbs = computed(() => {
     return route.path === root.path ? [root] : [root, { title: route.meta.title ?? '简历', path: route.path }]
   }
   if (route.path === '/console/logs') return [
-    { title: '系统管理', path: '' },
+    { title: '数据看板', path: '/console/dashboard' },
     { title: '扩展日志分析', path: route.path },
   ]
   if (!trail.value.length) return [{ title: '未命名功能', path: route.path }]

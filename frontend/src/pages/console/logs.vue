@@ -112,21 +112,27 @@ const { pause, resume, isActive: checkingSnapshot } = useIntervalFn(async () => 
   if (!document.hidden) await readSnapshot()
 }, 10_000, { immediate: false })
 watch(() => snapshot.data?.time, (time) => {
-  if (!checkingSnapshot.value || !time || (expectedAfter && time <= expectedAfter)) return
+  if (!checkingSnapshot.value || !time) return
+  // A restored receipt can arrive before the first read. Only a later snapshot proves an update.
+  expectedAfter ??= time
+  if (time <= expectedAfter) return
   observedSnapshot.value = true
   pause()
   void Promise.all([readTotals(), readHeat(), readGeo()])
 })
-watch(receipt, (accepted) => {
-  if (!accepted || !allowed.value) return
-  expectedAfter = snapshot.data?.time
+const confirmation = ref(false)
+watch(trigger.status, (status) => {
+  if (!status || !allowed.value) return
+  confirmation.value = false
+  pause()
   observedSnapshot.value = false
   snapshotWaitExpired.value = false
+  if (status !== 'accepted') return
+  expectedAfter = snapshot.data?.time
   refreshUntil = Date.now() + 120_000
   resume()
 })
 
-const confirmation = ref(false)
 function start() {
   if (!confirmation.value || !allowed.value || !session.owns(owner)) return
   confirmation.value = false

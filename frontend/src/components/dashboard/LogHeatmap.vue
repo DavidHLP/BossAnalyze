@@ -91,11 +91,11 @@ function move(event: KeyboardEvent, rowIndex: number, columnIndex: number) {
           </optgroup>
         </UiSelect>
       </label>
-      <p v-if="mode === 'hours'" class="text-xs text-muted-foreground sm:hidden">左右滑动查看更多时间</p>
+      <p v-if="mode === 'hours'" class="text-xs text-muted-foreground md:hidden">左右滑动查看更多时间</p>
       <div tabindex="0" role="region" aria-label="访问热力表" class="max-w-full overflow-auto scroll-ps-30">
         <table
           class="w-full table-fixed border-separate border-spacing-x-0.5 border-spacing-y-0.5 text-xs tabular-nums"
-          :class="{ 'max-sm:min-w-[28rem]': mode === 'hours' }"
+          :class="{ 'max-lg:min-w-[42rem] pointer-coarse:min-w-[42rem]': mode === 'hours' }"
         >
           <caption class="sr-only">访问时间热力图，使用方向键浏览时间桶</caption>
           <thead><tr>
