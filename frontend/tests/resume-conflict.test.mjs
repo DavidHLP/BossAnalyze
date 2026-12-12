@@ -83,6 +83,7 @@ async function resumeEditor() {
     reads: 0, writes: [], copies: [], pushed: null, list: [], lostCopy: false,
   }
   const editor = await resumeScript('pages/resumes/edit', {
+    useElementSize: () => ({ width: ref(0) }),
     useRoute: () => ({ params: { id: 'fixture' } }),
     useRouter: () => ({ push: async path => { server.pushed = path } }),
     useSession: () => ({

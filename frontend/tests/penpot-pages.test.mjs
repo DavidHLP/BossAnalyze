@@ -206,6 +206,7 @@ async function resumeEditor(savedDraft, stashStack = [stashEntry('# 旧储藏')]
     failRead: false,
   }
   const editor = await resumeScript('pages/resumes/edit', {
+    useElementSize: () => ({ width: ref(0) }),
     useRoute: () => ({ params: { id: 'fixture' } }),
     useRouter: () => ({ push: async () => {} }),
     useSession: () => ({
