@@ -17,7 +17,7 @@ before(async () => {
 })
 after(async () => { await browser?.close() })
 
-async function editor(t, { content = '# 已提交正文', mobile = false, colorScheme = 'light' } = {}) {
+async function editor(t, { content = '# 已提交正文', mobile = false, startInForm = false, colorScheme = 'light' } = {}) {
   const context = await browser.newContext({
     baseURL,
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -52,9 +52,11 @@ async function editor(t, { content = '# 已提交正文', mobile = false, colorS
   const path = '/resumes/' + resume.id
   const resource = '/api/resume/' + resume.id
   await page.goto(path + '/edit')
-  await page.getByRole('button', { name: '高级 Markdown' }).click()
   const body = page.getByRole('textbox', { name: '简历正文' })
-  await body.waitFor()
+  if (!startInForm) {
+    await page.getByRole('button', { name: '高级 Markdown' }).click()
+    await body.waitFor()
+  }
   return { page, body, path, resume, resource, api }
 }
 
@@ -560,6 +562,37 @@ for (const mobile of [false, true]) {
   })
 }
 
+test('desktop editing keeps separate form and Markdown positions with visible formatting tools', async t => {
+  const content = '# 简历\n\n## 工作经历\n' + '- 2023 年 07 月 - 至今｜某某公司｜前端开发工程师\n'.repeat(8)
+    + '\n## 项目经历\n' + '正文段落\n'.repeat(100)
+  const { page, body } = await editor(t, { content, startInForm: true })
+  const pane = page.getByRole('region', { name: '编辑区', exact: true })
+  const position = () => pane.evaluate(el => el.scrollTop)
+  const markdown = page.getByRole('button', { name: '高级 Markdown' })
+  const form = page.getByRole('button', { name: '表单', exact: true })
+  const bold = page.getByRole('button', { name: '加粗', exact: true })
+  const toolsVisible = () => bold.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+  })
+  await pane.evaluate(el => { el.scrollTop = el.scrollHeight })
+  const bottom = await position()
+  assert.ok(bottom > 0)
+  await markdown.click()
+  assert.equal(await position(), 0)
+  assert.ok(await toolsVisible())
+  await body.fill(content + '未保存')
+  await pane.evaluate(el => { el.scrollTop = 600 })
+  assert.ok(await toolsVisible())
+  await form.click()
+  assert.equal(await position(), bottom)
+  await pane.evaluate(el => { el.scrollTop = 0 })
+  await markdown.click()
+  assert.equal(await position(), 600)
+  assert.ok(await toolsVisible())
+  assert.equal(await body.inputValue(), content + '未保存')
+})
+
 for (const activation of ['desktop pointer', 'desktop keyboard', 'mobile viewport']) {
   test('native undo removes only toolbar bold with ' + activation, async t => {
     const mobile = activation === 'mobile viewport'
@@ -831,23 +864,58 @@ test('row and manual comparisons agree and reveal the first change without trail
   }))
   await page.getByRole('link', { name: '版本历史' }).click()
   const rows = page.getByRole('region', { name: '版本记录' })
-  const compare = rows.getByRole('button', { name: '比较', exact: true })
-  await compare.first().click()
-  await compare.last().click()
+  const compare = rows.getByRole('button', { name: '选作对比', exact: true })
   const form = page.getByRole('form', { name: '比较版本' })
-  for (const manual of [false, true]) {
-    if (manual) {
-      await form.getByLabel('版本 A').selectOption('old')
-      await form.getByLabel('版本 B').selectOption('new')
+  const earlier = form.getByRole('combobox', { name: /版本 A/ })
+  const later = form.getByRole('combobox', { name: /版本 B/ })
+  for (const order of ['new first', 'old first', 'manual']) {
+    await earlier.selectOption('')
+    await later.selectOption('')
+    if (order === 'manual') {
+      await earlier.selectOption('new')
+      await later.selectOption('old')
+    } else {
+      await compare.nth(order === 'new first' ? 0 : 1).click()
+      await compare.nth(order === 'new first' ? 1 : 0).click()
     }
+    assert.equal(await earlier.inputValue(), 'old')
+    assert.equal(await later.inputValue(), 'new')
+    const items = rows.getByRole('listitem')
+    assert.match(await items.first().innerText(), /版本 B/)
+    assert.match(await items.last().innerText(), /版本 A/)
     await form.getByRole('button', { name: '比较', exact: true }).click()
     const diff = form.getByRole('list', { name: '逐行正文差异' })
     await diff.waitFor()
+    assert.match(await form.getByRole('heading', { name: /正文逐行对比/ }).innerText(), /版本 A.*old.*→.*版本 B.*new/s)
     assert.match(await diff.innerText(), /旧稿[\s\S]*新稿/)
     assert.match(await diff.getByText('新稿', { exact: true }).locator('..').textContent(), /新增/)
     assert.ok(await diff.evaluate(el => el.scrollTop > 0 && el.clientWidth > 600))
     assert.ok(await page.evaluate(() => document.documentElement.scrollHeight < 1800))
   }
+})
+
+test('desktop split follows available space and respects an explicit single pane', async t => {
+  const { page, body } = await editor(t)
+  const split = page.getByRole('button', { name: '并排', exact: true })
+  const preview = page.getByRole('heading', { name: '实时预览' })
+  const sidebar = page.getByTitle('切换侧栏（⌘B / Ctrl+B）')
+  const workspace = page.getByRole('group', { name: '简历工作区' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await split.waitFor()
+  await page.setViewportSize({ width: 1279, height: 800 })
+  await sidebar.click()
+  await split.waitFor()
+  assert.ok((await body.boundingBox()).x < (await preview.boundingBox()).x)
+  await page.getByRole('button', { name: '单栏', exact: true }).click()
+  await workspace.getByRole('button', { name: '编辑' }).click()
+  await page.setViewportSize({ width: 900, height: 800 })
+  await split.waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await split.waitFor()
+  assert.equal(await preview.isVisible(), false)
+  await split.click()
+  await preview.waitFor()
+  assert.ok(await body.isVisible())
 })
 
 test('tablet editing uses one pane and phone reading keeps A4 at actual size with local panning', async t => {

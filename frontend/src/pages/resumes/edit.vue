@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { RiArrowLeftLine, RiHistoryLine, RiSaveLine } from '@remixicon/vue'
 import {
@@ -83,10 +84,26 @@ let draftStore: ReturnType<typeof resumeDraftStore> | undefined
 let draftOwner: ReturnType<typeof session.capture> | undefined
 const mode = ref<'edit' | 'preview'>('edit')
 const editorMode = ref<'form' | 'markdown'>('form')
+const editorPane = ref<HTMLElement | null>(null)
+const scrollPositions = { form: 0, markdown: 0 }
+watch(editorMode, (_, previous) => {
+  scrollPositions[previous] = editorPane.value?.scrollTop ?? 0
+})
+watch(editorMode, current => {
+  if (editorPane.value) editorPane.value.scrollTop = scrollPositions[current]
+}, { flush: 'post' })
+watch([id, account], () => {
+  scrollPositions.form = scrollPositions.markdown = 0
+})
 const assetsOpen = ref(false)
 const exportOpen = ref(false)
 const compact = ref(false)
-const splitPreview = ref(true)
+const workspace = ref<HTMLElement | null>(null)
+const { width: workspaceWidth } = useElementSize(workspace)
+const preferSplit = ref(true)
+// Leave at least 472px per pane beside the 16px gap.
+const canSplit = computed(() => workspaceWidth.value >= 960)
+const splitPreview = computed(() => canSplit.value && preferSplit.value)
 const previewOpen = ref(false)
 const mainHeading = ref<HTMLElement | null>(null)
 const themeId = ref<ResumeThemeId>('basic')
@@ -248,7 +265,7 @@ watch(account, () => {
   conflictPending.value = null
   assetsOpen.value = exportOpen.value = checkOpen.value = false
   previewOpen.value = false
-  splitPreview.value = true
+  preferSplit.value = true
   ignoredQuality.value = []
   if (account.value) void load(true)
 }, { flush: 'sync' })
@@ -1006,12 +1023,13 @@ onUnmounted(() => {
           </div>
         </UiAlertDescription>
       </UiAlert>
-      <div class="flex gap-2 xl:hidden" role="group" aria-label="简历工作区">
+      <div v-if="!splitPreview" class="flex gap-2" role="group" aria-label="简历工作区">
         <UiButton size="sm" variant="outline" :aria-pressed="mode === 'edit'" @click="mode = 'edit'">编辑</UiButton>
         <UiButton size="sm" variant="outline" :aria-pressed="mode === 'preview'" @click="mode = 'preview'">预览</UiButton>
+        <UiButton v-if="canSplit && mode === 'edit'" size="sm" variant="outline" @click="preferSplit = true">并排</UiButton>
       </div>
-      <div class="grid min-w-0 flex-1 gap-4 md:min-h-0" :class="splitPreview ? 'xl:grid-cols-2' : ''">
-        <div class="flex min-w-0 flex-col overflow-hidden border bg-card md:min-h-0" :class="{ 'max-xl:hidden': mode === 'preview' }">
+      <div ref="workspace" class="grid min-w-0 flex-1 gap-4 md:min-h-0" :class="{ 'grid-cols-2': splitPreview }">
+        <div class="flex min-w-0 flex-col overflow-hidden border bg-card md:min-h-0" :class="{ hidden: !splitPreview && mode === 'preview' }">
           <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="font-medium">简历编辑</h2>
@@ -1022,21 +1040,19 @@ onUnmounted(() => {
             </div>
             <span class="text-xs text-muted-foreground">{{ editorMode === 'form' ? '基本信息 · 教育 · 工作' : '纯文本 · UTF-8' }}</span>
           </div>
-          <div role="region" aria-label="编辑区" tabindex="0" class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+          <fieldset v-if="editorMode === 'markdown'" :disabled="localDraft !== null" class="flex shrink-0 flex-wrap gap-1 border-b px-3 py-2" aria-label="Markdown 工具栏">
+            <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('## ', '', '小节标题')">标题</UiButton>
+            <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('**', '**', '加粗文字')">加粗</UiButton>
+            <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('- ', '', '列表项')">列表</UiButton>
+            <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('\n---\n')">分割线</UiButton>
+            <UiButton size="sm" variant="ghost" @click="assetsOpen = true">插入图片</UiButton>
+          </fieldset>
+          <div ref="editorPane" role="region" aria-label="编辑区" tabindex="0" class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
             <ResumeForm v-if="editorMode === 'form'" v-model="markdown" :disabled="Boolean(pendingAction || localDraft)" />
-            <template v-else>
-              <fieldset :disabled="localDraft !== null" class="flex flex-wrap gap-1 border-b px-3 py-2" aria-label="Markdown 工具栏">
-                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('## ', '', '小节标题')">标题</UiButton>
-                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('**', '**', '加粗文字')">加粗</UiButton>
-                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('- ', '', '列表项')">列表</UiButton>
-                <UiButton size="sm" variant="ghost" :disabled="Boolean(pendingAction)" @mousedown.prevent @click="insert('\n---\n')">分割线</UiButton>
-                <UiButton size="sm" variant="ghost" @click="assetsOpen = true">插入图片</UiButton>
-              </fieldset>
-              <UiField class="p-3">
-                <UiFieldLabel for="resume-markdown" class="sr-only">简历正文</UiFieldLabel>
-                <UiTextarea id="resume-markdown" v-model="markdown" class="min-h-[20rem] font-mono leading-relaxed" :readonly="Boolean(pendingAction || localDraft)" spellcheck="false" @focus="rememberDraftFocus" />
-              </UiField>
-            </template>
+            <UiField v-else class="p-3">
+              <UiFieldLabel for="resume-markdown" class="sr-only">简历正文</UiFieldLabel>
+              <UiTextarea id="resume-markdown" v-model="markdown" class="min-h-[20rem] font-mono leading-relaxed" :readonly="Boolean(pendingAction || localDraft)" spellcheck="false" @focus="rememberDraftFocus" />
+            </UiField>
             <div class="flex flex-col gap-3 border-t p-3">
               <UiField>
                 <UiFieldLabel for="resume-message">修改说明（可选）</UiFieldLabel>
@@ -1082,7 +1098,7 @@ onUnmounted(() => {
             </UiCollapsible>
           </div>
         </div>
-        <div class="flex min-w-0 flex-col overflow-hidden border bg-muted/40 md:min-h-0" :class="{ 'max-xl:hidden': mode === 'edit' }">
+        <div class="flex min-w-0 flex-col overflow-hidden border bg-muted/40 md:min-h-0" :class="{ hidden: !splitPreview && mode === 'edit' }">
           <div class="flex shrink-0 flex-col gap-2 border-b bg-card px-3 py-2">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 class="font-medium">实时预览</h2>
@@ -1093,9 +1109,9 @@ onUnmounted(() => {
               <UiButton type="button" size="sm" variant="outline" class="ml-auto" @click="openFullPreview($event)">全屏预览</UiButton>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <div class="hidden items-center gap-0.5 rounded-md bg-muted/55 p-0.5 xl:inline-flex" role="group" aria-label="工作区布局">
-                <UiButton type="button" size="sm" :variant="splitPreview ? 'ghost' : 'secondary'" :aria-pressed="!splitPreview" title="单栏预览，正文更大" @click="splitPreview = false">单栏</UiButton>
-                <UiButton type="button" size="sm" :variant="splitPreview ? 'secondary' : 'ghost'" :aria-pressed="splitPreview" title="编辑与预览并排" @click="splitPreview = true">并排</UiButton>
+              <div v-if="canSplit" class="inline-flex items-center gap-0.5 rounded-md bg-muted/55 p-0.5" role="group" aria-label="工作区布局">
+                <UiButton type="button" size="sm" :variant="splitPreview ? 'ghost' : 'secondary'" :aria-pressed="!splitPreview" title="单栏预览，正文更大" @click="mode = 'preview'; preferSplit = false">单栏</UiButton>
+                <UiButton type="button" size="sm" :variant="splitPreview ? 'secondary' : 'ghost'" :aria-pressed="splitPreview" title="编辑与预览并排" @click="preferSplit = true">并排</UiButton>
               </div>
               <div class="inline-flex items-center gap-0.5 rounded-md bg-muted/55 p-0.5" role="group" aria-label="简历主题">
                 <UiButton v-for="(theme, option) in resumeThemes" :key="option" type="button" size="sm"
