@@ -219,6 +219,30 @@ test('读取日志区分初次延迟、同一快照、读取失败、空缓存�
   assert.ok(await retry.isVisible())
 })
 
+test('桌面日志将快照的生成时间与热力图实际日期分开标注', async t => {
+  const { page } = await logsSession(t, {
+    viewport: { width: 1366, height: 768 },
+    async configure(context) {
+      await context.route('**/logs/heatmap', route => route.fulfill({
+        json: { code: 200, data: {
+          hourHeatmap: { '2026-11-30 04': { count: 19 }, '2026-12-02 01': { count: 32 } },
+          minuteHeatmap: { '2026-12-02 01:25': { count: 5 } },
+        } },
+      }))
+    },
+  })
+  const metrics = page.getByRole('region', { name: '快照指标' })
+  await metrics.locator('time').waitFor()
+  assert.match(await metrics.innerText(), /快照生成时间.*未提供数据截止时间/s)
+  await page.getByRole('button', { name: /2026-12-02 01 · 32 次访问/ }).waitFor()
+  const range = page.getByText('2026-11-30 至 2026-12-02 · 2 个有记录日期')
+  assert.ok(await range.isVisible())
+  assert.ok(await page.getByText('记录未标注时区', { exact: true }).isVisible())
+  await page.getByRole('button', { name: '分钟热力' }).click()
+  assert.ok(await range.isHidden())
+  assert.ok(await page.getByText('记录未标注时区', { exact: true }).isVisible())
+})
+
 test('390px 下趋势和热力图提供精确时段的触控入口，并保留方向键导航', async t => {
   const { page } = await logsSession(t, { viewport: { width: 390, height: 844 } })
   await page.goto('/console/dashboard')

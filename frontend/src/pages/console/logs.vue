@@ -83,7 +83,7 @@ const readStatus = computed(() => logReadStatus(parts))
 const metrics = computed(() => [
   { source: totals, name: '快照总访问量', value: display(totals.data?.visits), note: '快照累计访问次数' },
   { source: totals, name: '独立 IP 数', value: display(totals.data?.ips), note: '按来源 IP 去重' },
-  { source: heat, name: '热力峰值时段', value: peak.value ? peak.value.label.slice(11) + ':00' : '—', note: peak.value ? `${peak.value.label.slice(0, 10)} · ${display(peak.value.count)} 次访问` : '全快照峰值小时' },
+  { source: heat, name: '全快照峰值小时', value: peak.value ? peak.value.label.slice(11) + ':00' : '—', note: peak.value ? `${peak.value.label.slice(0, 10)} · ${display(peak.value.count)} 次访问` : '按小时访问量统计' },
   { source: geo, name: '覆盖地理区域', value: geo.data?.records.length ? display(geo.data.known) : '—', note: '已知国家 / 地区，不含内网' },
 ])
 const groups = computed(() => [
@@ -149,11 +149,11 @@ onMounted(refresh)
   <section class="flex min-w-0 flex-col gap-3" aria-labelledby="logs-title">
     <section aria-label="快照指标" class="flex min-w-0 flex-col gap-2">
       <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div class="flex min-w-0 flex-col gap-1">
           <h1 id="logs-title" class="text-2xl font-semibold tracking-tight text-balance">扩展日志分析</h1>
-          <p v-if="snapshot.data?.time" class="text-xs leading-normal text-muted-foreground">
-            快照时间
-            <time :datetime="snapshot.data.time" :title="snapshot.data.time" class="tabular-nums">{{ snapshotTime(snapshot.data.time) }}</time>
+          <p v-if="snapshot.data?.time" class="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-normal text-muted-foreground">
+            <span>快照生成时间 <time :datetime="snapshot.data.time" :title="snapshot.data.time" class="tabular-nums">{{ snapshotTime(snapshot.data.time) }}</time></span>
+            <span>未提供数据截止时间</span>
           </p>
         </div>
         <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -195,7 +195,7 @@ onMounted(refresh)
 
       <p v-if="totals.result === 'empty' && snapshot.result !== 'empty'" class="text-sm text-muted-foreground">暂无访问概览缓存。</p>
       <dl class="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4" :aria-busy="refreshPending">
-        <div v-for="metric in metrics" :key="metric.name" class="flex min-w-0 flex-col bg-card px-3 py-2 sm:p-4">
+        <div v-for="metric in metrics" :key="metric.name" class="flex min-w-0 flex-col bg-card px-3 py-2 sm:px-4 sm:py-3">
           <dt class="text-sm font-medium text-muted-foreground">{{ metric.name }}</dt>
           <dd class="flex min-h-8 min-w-0 flex-1 items-center [overflow-wrap:anywhere] font-mono text-xl font-semibold tabular-nums sm:text-2xl">
             <UiSkeleton v-if="metric.source.loading && !metric.source.data && metric.source.result === null" class="h-6 w-24 max-w-full motion-reduce:animate-none" />
@@ -224,7 +224,7 @@ onMounted(refresh)
                 role="region"
                 aria-label="星期访问明细"
                 tabindex="0"
-                class="text-xs leading-normal tabular-nums [&_td]:px-2 [&_td]:py-0.5 [&_th]:px-2 [&_thead_th]:h-6"
+                class="text-xs leading-normal tabular-nums [&_td]:px-2 [&_td]:py-0.5 xl:[&_td]:py-1.5 [&_th]:px-2 [&_thead_th]:h-6"
               >
                 <UiTableHeader>
                   <UiTableRow>
@@ -271,7 +271,6 @@ onMounted(refresh)
             </div>
           </UiCardContent>
         </UiCard>
-        <p class="text-xs leading-normal text-muted-foreground">受保护 API 访问日志全量快照，无响应状态码或耗时。</p>
       </div>
 
       <div class="flex min-w-0 flex-col gap-3">
@@ -312,7 +311,7 @@ onMounted(refresh)
                   aria-label="高频访问 IP 明细"
                   aria-describedby="logs-ip-note"
                   tabindex="0"
-                  class="text-xs leading-5 tabular-nums [&_td]:px-2 [&_td]:py-0 [&_th]:h-6 [&_th]:px-2"
+                  class="text-xs leading-5 tabular-nums [&_td]:px-2 [&_td]:py-0 xl:[&_td]:py-1 [&_th]:h-6 [&_th]:px-2"
                 >
                   <UiTableHeader>
                     <UiTableRow>
@@ -351,6 +350,7 @@ onMounted(refresh)
         />
       </div>
     </div>
+    <p class="text-xs leading-normal text-muted-foreground">受保护 API 访问日志全量快照，无响应状态码或耗时。</p>
 
     <UiDialog :open="confirmation" @update:open="confirmation = $event">
       <UiDialogContent class="sm:max-w-[400px]" @interact-outside.prevent>
