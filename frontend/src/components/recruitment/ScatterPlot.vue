@@ -65,7 +65,7 @@ function coordinate(axis: string, value: number) {
 }
 
 function pointDescription(point: { x: number; y: number; count: number }) {
-  return `${plot.value.xLabel} ${coordinate(props.x, point.x)}，${plot.value.yLabel} ${coordinate(props.y, point.y)}，${number.format(point.count)} 条样本`
+  return `${number.format(point.count)} 条样本，${plot.value.xLabel} ${coordinate(props.x, point.x)}，${plot.value.yLabel} ${coordinate(props.y, point.y)}`
 }
 
 function tickLabel(axis: string, value: number) {
@@ -111,10 +111,10 @@ function pointKey(event: KeyboardEvent, index: number) {
 <template>
   <div v-if="plot.valid" class="space-y-1 px-3 pt-1 pb-1.5">
     <div class="flex min-w-0 items-center gap-2 text-xs">
-      <p v-if="active" class="min-w-0 flex-1 truncate rounded-md border bg-card px-2 py-0.5" aria-live="polite">
+      <p v-if="active" class="min-w-0 flex-1 wrap-anywhere rounded-md border bg-card px-2 py-0.5" aria-live="polite">
         <span class="font-mono tabular-nums">{{ pointDescription(active) }}</span>
       </p>
-      <p v-else class="min-w-0 flex-1 truncate text-muted-foreground">
+      <p v-else class="min-w-0 flex-1 wrap-anywhere text-muted-foreground">
         {{ number.format(plot.valid) }} 条有效样本
       </p>
       <p
@@ -189,7 +189,7 @@ function pointKey(event: KeyboardEvent, index: number) {
       </svg>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <p class="truncate" title="最多等间隔绘制 1,000 组坐标。相同坐标合并，圆点大小和数值表示样本量。">相同坐标合并 · 圆点大小表示样本量</p>
+      <p title="最多等间隔绘制 1,000 组坐标。相同坐标合并，圆点大小和数值表示样本量。">相同坐标合并 · 圆点大小表示样本量</p>
       <ul aria-label="气泡样本量" class="flex items-center gap-3 font-mono tabular-nums">
         <li v-for="count in legend" :key="count" class="flex items-center gap-1">
           <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true">
@@ -207,11 +207,11 @@ function pointKey(event: KeyboardEvent, index: number) {
       </summary>
       <div
         :key="page" role="region" aria-label="当前页坐标分组"
-        class="mt-2 min-w-0 overflow-hidden rounded-md border"
+        class="mt-2 min-w-0 rounded-md border [&>[data-slot=table-container]]:max-h-[50dvh]"
       >
         <UiTable class="text-sm">
           <UiTableCaption class="sr-only">全部坐标分组及样本数，每页 {{ pageSize }} 组</UiTableCaption>
-          <UiTableHeader class="bg-muted">
+          <UiTableHeader class="sticky top-0 z-10 bg-muted">
             <UiTableRow>
               <UiTableHead class="h-6 text-right">{{ plot.xLabel }}</UiTableHead>
               <UiTableHead class="h-6 text-right">{{ plot.yLabel }}</UiTableHead>

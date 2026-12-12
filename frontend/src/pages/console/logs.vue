@@ -84,7 +84,7 @@ const metrics = computed(() => [
   { source: totals, name: '快照总访问量', value: display(totals.data?.visits), note: '快照累计访问次数' },
   { source: totals, name: '独立 IP 数', value: display(totals.data?.ips), note: '按来源 IP 去重' },
   { source: heat, name: '热力峰值时段', value: peak.value ? peak.value.label.slice(11) + ':00' : '—', note: peak.value ? `${peak.value.label.slice(0, 10)} · ${display(peak.value.count)} 次访问` : '全快照峰值小时' },
-  { source: geo, name: '覆盖地理区域', value: geo.data?.records.length ? display(geo.data.known) : '—', note: '已知国家 / 地区' },
+  { source: geo, name: '覆盖地理区域', value: geo.data?.records.length ? display(geo.data.known) : '—', note: '已知国家 / 地区，不含内网' },
 ])
 const groups = computed(() => [
   { name: '国家 / 地区', items: geo.data?.countries ?? [] },
@@ -271,12 +271,16 @@ onMounted(refresh)
         <UiCard class="min-w-0 gap-2 p-3">
           <UiCardHeader class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-0">
             <h2 class="text-base font-semibold text-balance">IP 地理分布</h2>
-            <p v-if="geo.data?.records.length" class="text-xs text-muted-foreground">地区排名占比以 IP 分布访问量为分母。</p>
+            <p v-if="geo.data?.records.length" class="text-xs text-muted-foreground">占 IP 分布总访问量（含内网及未知来源）</p>
           </UiCardHeader>
           <UiCardContent class="min-w-0 space-y-2 px-0">
             <UiAlert v-if="geo.error" role="alert" variant="destructive"><UiAlertDescription class="flex flex-wrap items-center gap-2">{{ geo.error }}<UiButton variant="outline" size="sm" @click="readGeo">重试读取 IP 分布</UiButton></UiAlertDescription></UiAlert>
             <template v-if="geo.data?.records.length">
-              <div class="grid min-w-0 gap-3 sm:grid-cols-2">
+              <p v-if="geo.data.internalVisits != null" class="flex flex-wrap justify-between gap-2 border-b pb-2 text-sm">
+                <strong>内部网络</strong>
+                <span class="font-mono tabular-nums">{{ display(geo.data.internalVisits) }} 次 · {{ formatPercentage(visitShare(geo.data.internalVisits, geoCount)) }}</span>
+              </p>
+              <div v-if="geo.data.countries.length" class="grid min-w-0 gap-3 sm:grid-cols-2">
                 <section v-for="group in groups" :key="group.name" class="min-w-0">
                   <h3 class="mb-1 text-sm font-semibold">{{ group.name }}</h3>
                   <ul :aria-label="group.name + '访问排名'" class="space-y-1 text-xs leading-normal tabular-nums">
@@ -315,8 +319,8 @@ onMounted(refresh)
                   <UiTableBody>
                     <UiTableRow v-for="entry in geo.data.records.slice(0, 10)" :key="entry.ip">
                       <UiTableCell class="font-mono">{{ entry.ip }}</UiTableCell>
-                      <UiTableCell class="text-muted-foreground">{{ entry.isLocal === null ? '—' : entry.isLocal ? '本地网络' : '非本地网络' }}</UiTableCell>
-                      <UiTableCell>{{ [entry.country, entry.province, entry.city].filter(Boolean).join(' / ') }}</UiTableCell>
+                      <UiTableCell class="text-muted-foreground">{{ entry.internal ? '内部网络' : entry.isLocal === null ? '—' : '非本地网络' }}</UiTableCell>
+                      <UiTableCell>{{ entry.internal ? '—' : [entry.country, entry.province, entry.city].filter(Boolean).join(' / ') }}</UiTableCell>
                       <UiTableCell class="text-right">{{ display(entry.count) }}</UiTableCell>
                       <UiTableCell class="text-right">{{ formatPercentage(visitShare(entry.count, totals.data?.visits)) }}</UiTableCell>
                     </UiTableRow>

@@ -223,3 +223,28 @@ test('analysis provenance stays explicit and array punctuation survives normaliz
   ])
     assert.equal(jobSamples([{ analysisStatus }])[0].analysisStatus, analysisStatus)
 })
+
+test('pending recruitment filters show one unavailable submit action and no ready state', async (t) => {
+  const { createServer } = await import('vite')
+  const { createSSRApp } = await import('vue')
+  const { renderToString } = await import('vue/server-renderer')
+  const { createMemoryHistory, createRouter } = await import('vue-router')
+  const vite = await createServer({
+    root: new URL('../', import.meta.url).pathname,
+    appType: 'custom',
+    server: { middlewareMode: true, ws: false, watch: null },
+  })
+  t.after(() => vite.close())
+  const { default: Recruitment } = await vite.ssrLoadModule('/src/pages/recruitment.vue')
+  const { installComponents, ui } = await vite.ssrLoadModule('/src/ui-components.ts')
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/recruitment', component: Recruitment }] })
+  await router.push('/recruitment')
+  const app = createSSRApp(Recruitment).use(router)
+  installComponents(app, ui)
+  const html = await renderToString(app)
+  assert.match(html, /正在加载城市和职位选项/)
+  assert.doesNotMatch(html, /筛选已就绪/)
+  const buttons = html.match(/<button\b[^>]*>.*?<\/button>/gs) ?? []
+  assert.equal(buttons.filter(button => button.includes('开始分析')).length, 1)
+  assert.match(html, /<button[^>]*type="submit"[^>]*aria-disabled="true"/)
+})

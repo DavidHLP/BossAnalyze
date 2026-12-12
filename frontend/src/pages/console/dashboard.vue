@@ -23,8 +23,8 @@ const metrics = computed(() => {
     {
       title: '全快照峰值小时',
       value: peak,
-      hour: peakHour?.label.slice(11),
-      note: '峰值小时内访问次数',
+      unit: ' 次',
+      note: peakHour ? `${peakHour.label}:00（时区未标注）` : '峰值小时内访问次数',
     },
     {
       title: '活跃小时数',
@@ -62,10 +62,11 @@ onMounted(load)
         <h1 id="dashboard-title" class="text-2xl font-semibold tracking-tight">数据看板</h1>
         <p v-if="snapshot" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <RiTimeLine class="size-4" aria-hidden="true" />
-          快照时间
+          快照生成时间
           <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="break-all font-mono tabular-nums text-foreground">
             {{ snapshotTime(snapshot.generatedAt) }}
           </time>
+          <span>未提供数据截止时间</span>
         </p>
         <UiDialog>
           <DialogTrigger as-child><UiButton type="button" variant="ghost" size="sm">统计口径</UiButton></DialogTrigger>
@@ -119,7 +120,7 @@ onMounted(load)
           <UiSkeleton v-if="pending" class="h-6 w-24 motion-reduce:animate-none" />
           <template v-else>
             <template v-if="metric.value != null">
-              <span>{{ metric.hour ? `${metric.hour} 时 · ` : '' }}{{ number.format(metric.value) }}</span>
+              <span>{{ number.format(metric.value) }}{{ metric.unit }}</span>
             </template>
             <template v-else>
               <span aria-hidden="true">—</span>
@@ -164,8 +165,17 @@ onMounted(load)
           class="sm:col-span-2 xl:col-span-1"
           title="国家 / 地区分布"
           :icon="RiGlobalLine"
-          note="按总访问量计算占比"
+          note="占快照总访问量（含内网）"
           :rows="snapshot.countries"
+          :total-visits="snapshot.visits"
+        />
+        <DistributionCard
+          v-if="snapshot.otherSources.length"
+          compact
+          title="内网及未定位来源"
+          :icon="RiGlobalLine"
+          note="占快照总访问量（含内网）"
+          :rows="snapshot.otherSources"
           :total-visits="snapshot.visits"
         />
       </div>
@@ -175,9 +185,9 @@ onMounted(load)
           <h2 class="text-sm font-semibold">热门访问路径 Top 10</h2>
         </UiCardHeader>
         <UiCardContent class="px-4">
-          <UiTable v-if="snapshot.pages.length" class="text-xs leading-normal">
+          <UiTable v-if="snapshot.pages.length" class="text-xs leading-normal max-sm:block">
             <UiTableCaption class="sr-only">当前分析快照中的热门访问路径</UiTableCaption>
-            <UiTableHeader>
+            <UiTableHeader class="max-sm:sr-only">
               <UiTableRow class="bg-muted/50">
                 <UiTableHead class="h-6 w-12 py-0.5">序号</UiTableHead>
                 <UiTableHead class="h-6 py-0.5">API 请求路径</UiTableHead>
@@ -185,19 +195,19 @@ onMounted(load)
                 <UiTableHead class="h-6 py-0.5 text-right">占快照总访问量</UiTableHead>
               </UiTableRow>
             </UiTableHeader>
-            <UiTableBody>
-              <UiTableRow v-for="(row, index) in snapshot.pages" :key="row.label">
-                <UiTableCell class="py-0.5 font-mono tabular-nums text-muted-foreground">
+            <UiTableBody class="max-sm:block">
+              <UiTableRow v-for="(row, index) in snapshot.pages" :key="row.label" class="max-sm:grid max-sm:grid-cols-[auto_1fr_auto] max-sm:gap-x-2 max-sm:py-1.5">
+                <UiTableCell class="py-0.5 font-mono tabular-nums text-muted-foreground max-sm:row-span-2 max-sm:px-0">
                   {{ String(index + 1).padStart(2, '0') }}
                 </UiTableCell>
-                <UiTableCell class="py-0.5 whitespace-normal break-all font-mono font-medium">
+                <UiTableCell class="py-0.5 whitespace-normal wrap-anywhere font-mono font-medium max-sm:col-span-2 max-sm:px-0">
                   {{ row.label }}
                 </UiTableCell>
-                <UiTableCell class="py-0.5 text-right font-mono tabular-nums">
-                  {{ number.format(row.count) }}
+                <UiTableCell class="py-0.5 text-right font-mono tabular-nums max-sm:px-0 max-sm:text-left">
+                  {{ number.format(row.count) }}<span class="sm:hidden"> 次访问</span>
                 </UiTableCell>
-                <UiTableCell class="py-0.5 text-right font-mono tabular-nums text-muted-foreground">
-                  {{ formatPercentage(visitShare(row.count, snapshot.visits)) }}
+                <UiTableCell class="py-0.5 text-right font-mono tabular-nums text-muted-foreground max-sm:px-0">
+                  <span class="sm:hidden">占快照 </span>{{ formatPercentage(visitShare(row.count, snapshot.visits)) }}
                 </UiTableCell>
               </UiTableRow>
             </UiTableBody>

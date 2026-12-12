@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useElementSize } from '@vueuse/core'
 import { RiArrowDownSLine } from '@remixicon/vue'
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import { compareVisitWindows, formatPercentage, peakVisits, visitShare } from '@/lib/dashboard'
@@ -13,7 +14,7 @@ const change = computed(() => {
   if (!windows || !windows.previousTotal) return null
   return windows.currentTotal / windows.previousTotal - 1
 })
-const timeRange = (hours: CountRow[]) => `${hours[0]?.label.slice(5)}:00 至 ${hours.at(-1)?.label.slice(5)}:00`
+const timeRange = (hours: CountRow[]) => `${hours[0]?.label}:00 至 ${hours.at(-1)?.label}:00`
 const csv = computed(() => 'data:text/csv;charset=utf-8,' + encodeURIComponent(
   ['小时,访问次数', ...rows.value.map(row => `${row.label}:00,${row.count}`)].join('\r\n'),
 ))
@@ -39,10 +40,14 @@ const yTicks = computed(() => {
     max * (intervals - index) / intervals,
   )
 })
+const bars = useTemplateRef<HTMLDivElement>('bars')
+const { width } = useElementSize(bars)
+const singleDay = computed(() => days.value.length === 1)
 const xTicks = computed(() => {
   const last = rows.value.length - 1
-  const intervals = Math.max(1, Math.min(6, last))
-  return Array.from({ length: Math.min(7, rows.value.length) }, (_, tick) =>
+  const capacity = Math.floor(width.value / (singleDay.value ? 64 : 144))
+  const intervals = Math.max(1, Math.min(6, capacity, last))
+  return Array.from({ length: Math.min(intervals + 1, rows.value.length) }, (_, tick) =>
     Math.round(tick * last / intervals),
   )
 })
@@ -55,7 +60,6 @@ const displayedHour = computed({ get: () => active.value?.label, set: value => {
 const number = new Intl.NumberFormat('zh-CN')
 const detailsId = useId()
 const selectionHintId = useId()
-const bars = useTemplateRef<HTMLDivElement>('bars')
 const hourDetails = useTemplateRef<HTMLDivElement>('hourDetails')
 
 function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivElement | null) {
@@ -90,7 +94,7 @@ function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivEle
     <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <h2 class="text-base font-semibold">访问趋势</h2>
-        <UiCardDescription class="text-xs">最近 24 个有记录的小时桶 · 缺小时不补零</UiCardDescription>
+        <UiCardDescription class="text-xs">最近 24 个有记录的小时 · 缺小时不补零</UiCardDescription>
       </div>
       <div
         v-if="active"
@@ -100,16 +104,19 @@ function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivEle
         <span>已选中</span>
         <span class="font-mono tabular-nums">{{ active.label }}:00</span>
         <span><strong class="font-mono tabular-nums">{{ number.format(active.count) }}</strong> 次访问</span>
-        <span><strong class="font-mono tabular-nums">{{ formatPercentage(visitShare(active.count, peak)) }}</strong> 占峰值</span>
+        <span v-if="peak" class="font-semibold tabular-nums">占图内峰值 {{ formatPercentage(visitShare(active.count, peak)) }}（{{ number.format(peak) }} 次）</span>
       </div>
     </UiCardHeader>
     <UiCardContent class="px-4">
       <template v-if="active">
+        <p class="mb-2 text-xs leading-5 text-muted-foreground">
+          {{ timeRange(rows) }} · 小时记录未标注时区
+        </p>
         <p v-if="comparison" class="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>最近 24 小时桶 <strong class="font-mono text-foreground">{{ number.format(comparison.currentTotal) }}</strong> 次</span>
           <span>前 24 小时桶 <strong class="font-mono text-foreground">{{ number.format(comparison.previousTotal) }}</strong> 次</span>
           <span v-if="change !== null" class="font-medium text-accent-data-foreground">{{ changeFormat.format(change) }}</span>
-          <span class="basis-full">{{ timeRange(comparison.current) }} 对比 {{ timeRange(comparison.previous) }}</span>
+          <span class="basis-full">对比时段 {{ timeRange(comparison.previous) }}</span>
           <span v-if="previousAverage !== null" class="flex items-center gap-1.5">
             <span class="w-4 border-t-2 border-dashed border-chart-2" aria-hidden="true" />
             前 24 小时均值 {{ number.format(Math.round(previousAverage * 10) / 10) }} 次 / 小时
@@ -192,17 +199,16 @@ function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivEle
             aria-hidden="true"
           >
             <span
-              v-for="(index, position) in xTicks"
+              v-for="index in xTicks"
               :key="index"
               class="w-max text-center"
               :class="[
                 index === 0 ? 'justify-self-start' : index === rows.length - 1 ? 'justify-self-end' : 'justify-self-center',
-                { 'hidden sm:block': position !== 0 && position !== xTicks.length - 1 && position !== Math.floor(xTicks.length / 2) },
                 { 'font-semibold text-accent-data-foreground': active.label === rows[index]?.label },
               ]"
               :style="{ gridColumnStart: index + 1, gridRowStart: 1 }"
             >
-              {{ rows[index]?.label.slice(5, 10) }} · {{ rows[index]?.label.slice(11) }}
+              {{ rows[index]?.label.slice(singleDay ? 11 : 5) }} 时
             </span>
           </div>
         </div>
@@ -227,7 +233,7 @@ function moveSelection(event: KeyboardEvent, index: number, controls: HTMLDivEle
                   <UiTableRow class="bg-muted/50">
                     <UiTableHead class="h-auto py-1.5 text-sm">时段</UiTableHead>
                     <UiTableHead class="h-auto py-1.5 text-right text-sm">访问次数</UiTableHead>
-                    <UiTableHead class="h-auto py-1.5 text-right text-sm">占峰值比</UiTableHead>
+                    <UiTableHead class="h-auto py-1.5 text-right text-sm">占图内峰值</UiTableHead>
                   </UiTableRow>
                 </UiTableHeader>
                 <UiTableBody>
