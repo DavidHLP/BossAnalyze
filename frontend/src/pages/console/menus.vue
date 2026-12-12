@@ -527,7 +527,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                       :aria-label="`${row.node.meta.metaTitle}的更多操作`"
                     ><RiMoreLine aria-hidden="true" /></UiButton>
                   </UiDropdownMenuTrigger>
-                  <UiDropdownMenuContent align="end" @close-auto-focus="(event) => (open || deletion) && event.preventDefault()">
+                  <UiDropdownMenuContent align="end" class="lg:w-max lg:max-w-80" @close-auto-focus="(event) => (open || deletion) && event.preventDefault()">
                     <UiDropdownMenuItem
                       v-if="mobile"
                       :disabled="writeLocked || !row.node.permission?.trim()"
@@ -537,7 +537,11 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                     <UiDropdownMenuItem
                       :disabled="writeLocked || Boolean(childBlocker(row.node))"
                       @select="show(menuActionTrigger(row.node.id), 'create', null, row.node)"
-                    >添加子项<span v-if="childBlocker(row.node)" class="text-xs">{{ childBlocker(row.node) }}</span></UiDropdownMenuItem>
+                      class="lg:flex-col lg:items-start lg:gap-1"
+                    >
+                      <span class="lg:whitespace-nowrap">添加子项</span>
+                      <span v-if="childBlocker(row.node)" class="text-xs">{{ childBlocker(row.node) }}</span>
+                    </UiDropdownMenuItem>
                     <UiDropdownMenuSeparator />
                     <UiDropdownMenuItem
                       variant="destructive"
@@ -545,7 +549,11 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                       :aria-label="`删除${row.node.meta.metaTitle}`"
                       :aria-description="deleteBlocker(row.node)"
                       @select="prepareDelete(menuActionTrigger(row.node.id), row.node)"
-                    >删除<span v-if="deleteBlocker(row.node)" class="text-xs">{{ deleteBlocker(row.node) }}</span></UiDropdownMenuItem>
+                      class="lg:flex-col lg:items-start lg:gap-1"
+                    >
+                      <span class="lg:whitespace-nowrap">删除</span>
+                      <span v-if="deleteBlocker(row.node)" class="text-xs">{{ deleteBlocker(row.node) }}</span>
+                    </UiDropdownMenuItem>
                   </UiDropdownMenuContent>
                 </UiDropdownMenu>
               </div>

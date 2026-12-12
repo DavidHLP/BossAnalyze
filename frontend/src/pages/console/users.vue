@@ -70,6 +70,15 @@ const editingUnavailable = computed(
   () => pending.value || rolesUnavailable.value || restricted.value || sessionChanged.value || unconfirmedWrite.value !== null,
 )
 const filtered = computed(() => Object.values(applied.value).some((value) => value !== undefined))
+const filterSummary = computed(() => {
+  const { name, roleId, status } = applied.value
+  const role = roles.value.find(item => item.id === roleId)
+  return [
+    status === 1 ? '启用' : status === 0 ? '停用' : '',
+    roleId ? role?.roleName || `角色 #${roleId}` : '',
+    name,
+  ].filter(Boolean).join(' · ') || '全部'
+})
 const notice = ref('')
 const editorOpen = ref(false)
 const editorMode = ref<'view' | 'create' | 'edit'>('view')
@@ -271,7 +280,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="users-title">
+  <section class="flex min-w-0 flex-col gap-3 lg:w-full lg:max-w-[68rem]" aria-labelledby="users-title">
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 id="users-title" class="text-2xl font-semibold tracking-tight">用户管理</h1>
@@ -378,8 +387,8 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
       </div>
     </form>
 
-    <div class="min-w-0 rounded-lg border border-border bg-card" :aria-busy="pending">
-      <div class="flex items-center justify-between gap-3 border-b-[0.5px] border-border/70 px-3 py-2">
+    <div class="min-w-0 rounded-lg border border-border bg-card lg:[&_[data-slot=table-container]]:overflow-visible" :aria-busy="pending">
+      <div class="flex items-center justify-between gap-3 border-b-[0.5px] border-border/70 px-3 py-2 lg:sticky lg:top-0 lg:z-20 lg:h-12 lg:bg-card">
         <h2 ref="listTitle" tabindex="-1" class="text-sm font-medium">
           用户列表
           <span class="ml-2 font-normal text-muted-foreground">
@@ -388,6 +397,9 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             <template v-else>共 <span class="font-mono tabular-nums">{{ number.format(total) }}</span> 位用户</template>
           </span>
         </h2>
+        <span v-if="!compactList" class="min-w-0 flex-1 truncate text-xs text-muted-foreground" :title="filterSummary">
+          已应用：{{ filterSummary }}
+        </span>
         <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending || sessionChanged" :aria-busy="pending" aria-label="刷新用户列表" title="刷新用户列表" @click="refreshUsers"
           ><RiRefreshLine
             class="size-4"
@@ -471,14 +483,14 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           </button>
         </li>
       </ul>
-      <UiTable v-else class="text-sm">
+      <UiTable v-else class="table-fixed text-sm">
         <UiTableCaption class="sr-only">用户账户、角色、状态与操作</UiTableCaption>
-        <UiTableHeader
+        <UiTableHeader class="sticky top-12 z-20 bg-card"
           ><UiTableRow class="border-b-[0.5px]"
             ><UiTableHead class="h-8 px-3 text-xs">用户</UiTableHead
-            ><UiTableHead class="h-8 px-3 text-xs">角色</UiTableHead
-            ><UiTableHead class="h-8 px-3 text-center text-xs">状态</UiTableHead
-            ><UiTableHead class="hidden h-8 px-3 text-right text-xs xl:table-cell">创建日期</UiTableHead
+            ><UiTableHead class="h-8 w-44 px-3 text-xs">角色</UiTableHead
+            ><UiTableHead class="h-8 w-24 px-3 text-center text-xs">状态</UiTableHead
+            ><UiTableHead class="hidden h-8 w-60 px-3 text-right text-xs xl:table-cell">创建日期</UiTableHead
             ><UiTableHead
               class="sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-linear-to-l before:from-border/45 before:to-transparent z-10 h-8 w-28 min-w-28 border-l-[0.5px] border-border/70 bg-card px-3 text-center text-xs"
               >操作</UiTableHead
@@ -486,7 +498,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           ></UiTableHeader
         >
         <UiTableBody
-          ><UiTableRow v-for="user in users" :key="user.id" class="border-b-[0.5px] bg-card [&>td]:py-1.5">
+          ><UiTableRow v-for="user in users" :key="user.id" class="border-b-[0.5px] bg-card focus-within:bg-accent focus-within:transition-none [&>td]:py-1.5 [&_button]:scroll-mt-24">
             <UiTableCell class="min-w-0 px-3"
               ><div class="flex min-w-0 items-center gap-2.5">
                 <UiAvatar class="hidden size-7 shrink-0 sm:flex"
@@ -528,7 +540,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               ></UiTableCell
             >
             <UiTableCell
-              class="hidden px-3 text-right font-mono tabular-nums text-muted-foreground xl:table-cell"
+              class="hidden whitespace-normal break-words px-3 text-right font-mono tabular-nums text-muted-foreground xl:table-cell"
               ><time v-if="user.createTime" :datetime="user.createTime">{{ userTime(user.createTime) }}</time><template v-else>—</template></UiTableCell
             >
             <UiTableCell
