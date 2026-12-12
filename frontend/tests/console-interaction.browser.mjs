@@ -46,9 +46,39 @@ function paintedScroll(page) {
   }))
 }
 
+test('workbench retries only the failed resume list and links to the latest edit', async t => {
+  const page = await browser.newPage({ viewport: mobile })
+  t.after(() => page.close())
+  await page.route('**/api/auth/getUserBaseInfo', async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data.id = 4
+    await route.fulfill({ response, json: body })
+  })
+  let reads = 0
+  await page.route('**/api/resume', route => {
+    assert.equal(route.request().method(), 'GET')
+    if (++reads === 1) return route.fulfill({ status: 503, json: { code: 503 } })
+    return route.fulfill({ json: { code: 200, data: [
+      { id: 'other', userId: 6, title: '无权读取', updatedAt: '2026-12-10' },
+      { id: 'mine', userId: 4, title: '产品设计师', updatedAt: '2026-12-01' },
+    ] } })
+  })
+  await logIn(page)
+  const overview = page.getByRole('region', { name: '日志访问概览' })
+  await overview.locator('time').waitFor()
+  const snapshot = await overview.locator('time').innerText()
+  await page.getByRole('button', { name: '重试简历' }).click()
+  await page.getByText('产品设计师', { exact: true }).waitFor()
+  assert.equal(await page.getByText('无权读取').count(), 0)
+  assert.equal(await page.getByRole('link', { name: '继续编辑' }).getAttribute('href'), '/resumes/mine/edit')
+  assert.equal(await overview.locator('time').innerText(), snapshot)
+  assert.equal(reads, 2)
+})
+
 for (const delay of ['immediate', 'delayed']) {
   test(`mobile history keeps the workbench reading position after ${delay} responses`, async () => {
-    const page = await browser.newPage({ viewport: mobile, hasTouch: true, isMobile: true })
+    const page = await browser.newPage({ viewport: { ...mobile, height: 600 }, hasTouch: true, isMobile: true })
     const welcome = page.getByRole('heading', { name: /欢迎回来/ })
     const overview = page.getByRole('region', { name: '日志访问概览' })
     const loaded = async () => {
@@ -91,7 +121,7 @@ for (const delay of ['immediate', 'delayed']) {
 }
 
 test('fresh mobile workbench keeps visible content anchored while role details load', async (t) => {
-  const page = await browser.newPage({ viewport: mobile, hasTouch: true, isMobile: true })
+  const page = await browser.newPage({ viewport: { ...mobile, height: 600 }, hasTouch: true, isMobile: true })
   const response = Promise.withResolvers()
   t.after(async () => {
     response.resolve()
@@ -106,8 +136,8 @@ test('fresh mobile workbench keeps visible content anchored while role details l
   await page.getByRole('region', { name: '日志访问概览' }).locator('time').waitFor()
   const shortcuts = page.getByRole('heading', { name: '授权快捷入口' })
   await shortcuts.waitFor()
-  await page.evaluate(() => scrollTo(0, 480))
-  assert.equal(await paintedScroll(page), 480)
+  await shortcuts.evaluate(element => element.scrollIntoView({ block: 'center' }))
+  assert.ok(await paintedScroll(page) > 0)
   const before = await shortcuts.boundingBox()
   response.resolve()
   await page.getByText('演示管理员', { exact: true }).first().waitFor()

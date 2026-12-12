@@ -535,6 +535,17 @@ test('an unauthorized event after the interceptor removed the token still signs 
   stop()
 })
 
+test('authentication forms use inline validation while retaining required email and password semantics', async t => {
+  for (const route of ['login', 'register']) {
+    const page = await pageFixture(t, `pages/${route}.vue`, '/' + route, ['/login', '/register'])
+    const html = await page.render()
+    assert.match(html.match(/<form[^>]*>/)[0], /novalidate/)
+    for (const field of html.match(/<input[^>]*>/g)) assert.match(field, /required/)
+    assert.match(html, /type="email"/)
+    assert.match(html, /type="password"/)
+  }
+})
+
 test('registration clears the previous address code and validates password confirmation on blur', async () => {
   const vue = await import('vue')
   const scope = vue.effectScope()
@@ -590,7 +601,8 @@ test('pending login and recovery respect navigation away from the login form', a
       }, [action])
       await session.restore()
 
-      const pending = form[action]()
+      const validField = { validity: { valueMissing: false, typeMismatch: false } }
+      const pending = form[action]({ currentTarget: { elements: { namedItem: () => validField } } })
       if (departure === 'register') await router.push('/register')
       if (departure === 'unmount') unmount?.()
       const entered = Promise.withResolvers()
@@ -687,6 +699,8 @@ test('the workbench explains the missing dashboard permission and shortcut acces
   const { useSession: usePageSession } = await page.load('/src/composables/useSession.ts')
   const { state } = usePageSession(page.router)
   const html = await page.render()
+  assert.match(html, /最近更新的简历/)
+  assert.match(html, /href="\/recruitment"/)
   assert.match(html, /当前账号未获数据看板权限/)
   assert.match(html, /当前账号暂无可用的授权快捷入口/)
   assert.doesNotMatch(html, /进入数据看板|刷新概览/)
@@ -696,7 +710,8 @@ test('the workbench explains the missing dashboard permission and shortcut acces
   let logReads = 0
   await scriptRuntime('pages/console/index.vue', {
     ...vue, findMenu, menuShortcuts,
-    useSession: () => ({ state }), useRouter: () => page.router,
+    useSession: () => ({ state, capture: () => ({}), owns: () => true }), useRouter: () => page.router,
+    listResumes: async () => { throw new Error('offline') },
     onMounted: callback => { loadOverview = callback },
     getDashboardStats: async () => { logReads++; return null },
     getUserRole: async () => ({ id: 1, roleName: 'User', status: 1 }),
@@ -712,6 +727,8 @@ test('the workbench explains the missing dashboard permission and shortcut acces
   assert.equal(logReads, 1)
   const authorized = await page.render()
   assert.match(authorized, /进入数据看板/)
+  assert.ok(authorized.indexOf('最近更新的简历') < authorized.indexOf('日志访问概览'))
+  assert.ok(authorized.indexOf('招聘分析') < authorized.indexOf('日志访问概览'))
   assert.doesNotMatch(authorized, /当前账号未获数据看板权限|当前账号暂无可用的授权快捷入口/)
 })
 
@@ -953,4 +970,16 @@ test('menu save only applies the unknown-result lock after dispatching the write
   assert.equal(panel.draft.name, 'fixture')
   await panel.save()
   assert.equal(writes, 1)
+})
+
+test('workbench selects the latest owned resume without forwarding private content', async () => {
+  const { recentResume } = await import('../src/lib/workbench.ts')
+  const rows = [
+    { id: 'older', userId: 4, title: '旧版', updatedAt: '2026-10-01' },
+    { id: 'foreign', userId: 5, title: '其他账号', updatedAt: '2026-12-01' },
+    { id: 'latest', userId: 4, title: '设计岗', createdAt: '1793491200000', content: 'private' },
+  ]
+  assert.deepEqual(recentResume(rows, 4), { id: 'latest', title: '设计岗', time: '2026-11-01 00:00:00' })
+  assert.equal(recentResume(rows, 7), null)
+  assert.equal(recentResume([], 4), null)
 })

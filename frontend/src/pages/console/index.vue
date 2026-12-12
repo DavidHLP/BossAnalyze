@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { RiArrowRightSLine, RiRefreshLine, RiTimeLine } from '@remixicon/vue'
+import { RiArrowRightSLine, RiBarChartGroupedLine, RiFileEditLine, RiRefreshLine, RiTimeLine } from '@remixicon/vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { getUserRole, getUserPrivateInformation } from '@/api/auth/auth'
 import { getDashboardStats } from '@/api/log/accesslog'
+import { listResumes } from '@/api/resume/resume'
+import { recentResume } from '@/lib/workbench'
 import { useSession } from '@/composables/useSession'
 import { dashboardSnapshot, peakVisits, snapshotScope, snapshotTime } from '@/lib/dashboard'
 import { menuIcon } from '@/lib/menu-icons'
@@ -11,14 +13,12 @@ import { findMenu, menuShortcuts } from '@/lib/session'
 import { accessSnapshot, roleStatus, settingsFailure } from '@/lib/settings'
 
 type State = 'loading' | 'ready' | 'error' | 'forbidden'
-const { state: session } = useSession()
+const { state: session, capture, owns } = useSession()
 const router = useRouter()
 const shortcuts = computed(() => menuShortcuts(session.value.menus)
-  .filter(({ path }) => !['/console/profile', '/console/dashboard'].includes(path) && !router.resolve({ path }).meta.placeholder))
-const workspace = [
-  { path: '/resumes', title: '我的简历' },
-  { path: '/recruitment', title: '招聘分析', icon: 'ChartHistogramIcon' },
-]
+  .filter(({ path }) => !['/console/profile', '/console/dashboard', '/resumes', '/recruitment'].includes(path) && !router.resolve({ path }).meta.placeholder))
+const resume = shallowRef<ReturnType<typeof recentResume>>(null)
+const resumeState = ref<State>('loading')
 const canViewDashboard = computed(() =>
   Boolean(findMenu(session.value.menus, '/console/dashboard')),
 )
@@ -28,7 +28,7 @@ const access = shallowRef<ReturnType<typeof accessSnapshot> | null>(null)
 const statsState = ref<State>('loading')
 const currentRole = computed(() => roleStatus(access.value?.status ?? null))
 const accessState = ref<State>('loading')
-const pending = computed(() => statsState.value === 'loading' || accessState.value === 'loading')
+const pending = computed(() => resumeState.value === 'loading' || statsState.value === 'loading' || accessState.value === 'loading')
 const number = new Intl.NumberFormat('zh-CN')
 const metrics = computed(() => {
   const data = snapshot.value
@@ -45,6 +45,23 @@ const metrics = computed(() => {
     },
   ]
 })
+
+async function loadResume() {
+  const owner = capture()
+  resumeState.value = 'loading'
+  resume.value = null
+  try {
+    const rows = await listResumes()
+    if (!owns(owner)) {
+      resumeState.value = 'forbidden'
+      return
+    }
+    resume.value = recentResume(rows, session.value.user?.id)
+    resumeState.value = 'ready'
+  } catch (error) {
+    resumeState.value = settingsFailure(error)
+  }
+}
 
 async function loadStats() {
   snapshot.value = null
@@ -72,7 +89,7 @@ async function loadAccess() {
   }
 }
 function loadOverview() {
-  return Promise.all([loadStats(), loadAccess()])
+  return Promise.all([loadResume(), loadStats(), loadAccess()])
 }
 
 function refreshStats() {
@@ -91,14 +108,9 @@ onMounted(loadOverview)
 <template>
   <section class="flex min-w-0 flex-col gap-3" aria-labelledby="workbench-title">
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 id="workbench-title" class="min-w-0 break-words text-2xl font-semibold tracking-tight">
-          欢迎回来<span v-if="session.user?.name">，{{ session.user.name }}</span>
-        </h1>
-        <UiBadge v-if="access" variant="secondary" class="max-w-full break-all font-mono">
-          {{ access.name }}
-        </UiBadge>
-      </div>
+      <h1 id="workbench-title" class="min-w-0 flex-1 break-words text-2xl font-semibold tracking-tight">
+        欢迎回来<span v-if="session.user?.name">，{{ session.user.name }}</span>
+      </h1>
       <UiButton variant="ghost" size="icon-sm" :aria-disabled="pending" :aria-busy="pending" aria-label="刷新工作台概览" title="刷新工作台概览" @click="refresh">
         <RiRefreshLine
           :class="{ 'motion-safe:animate-spin': pending }"
@@ -107,14 +119,41 @@ onMounted(loadOverview)
       </UiButton>
     </header>
 
-    <nav aria-label="工作空间" class="flex flex-wrap gap-2">
-      <UiButton v-for="item in workspace" :key="item.path" variant="outline" size="sm" class="bg-card" as-child>
-        <RouterLink :to="item.path">
-          <component :is="menuIcon(item.path, item.icon)" class="size-4" aria-hidden="true" />
-          {{ item.title }}
-        </RouterLink>
-      </UiButton>
-    </nav>
+    <UiCard class="grid min-w-0 gap-0 py-0 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <section class="flex min-h-44 min-w-0 flex-col items-start gap-3 p-5" aria-labelledby="resume-title" :aria-busy="resumeState === 'loading'">
+        <h2 id="resume-title" class="flex items-center gap-2 font-medium text-muted-foreground">
+          <RiFileEditLine class="size-5 text-primary" aria-hidden="true" />
+          最近更新的简历
+        </h2>
+        <p v-if="resumeState === 'loading'" role="status" class="text-muted-foreground">正在读取简历…</p>
+        <p v-else-if="resumeState === 'forbidden'" role="status">当前账号无权读取简历。</p>
+        <p v-else-if="resumeState === 'error'" role="alert" class="text-destructive">暂时无法读取简历。</p>
+        <div v-else-if="resume" class="w-full space-y-1">
+          <p class="line-clamp-2 break-all text-xl font-semibold" :title="resume.title">{{ resume.title || '未命名简历' }}</p>
+          <p class="text-xs tabular-nums text-muted-foreground">{{ resume.time === '—' ? '更新时间未知' : resume.time }}</p>
+        </div>
+        <p v-else class="text-muted-foreground">还没有简历，可在「我的简历」中新建。</p>
+        <div v-if="resumeState !== 'forbidden'" class="mt-auto flex flex-wrap items-center gap-2">
+          <UiButton v-if="resume" as-child>
+            <RouterLink :to="`/resumes/${resume.id}/edit`">继续编辑<RiArrowRightSLine aria-hidden="true" /></RouterLink>
+          </UiButton>
+          <UiButton v-else-if="resumeState === 'error'" variant="outline" @click="loadResume">重试简历</UiButton>
+          <UiButton :variant="resumeState === 'ready' && !resume ? 'default' : 'ghost'" as-child>
+            <RouterLink to="/resumes">我的简历</RouterLink>
+          </UiButton>
+        </div>
+      </section>
+      <section class="flex min-w-0 flex-col items-start gap-3 border-t bg-muted/40 p-5 md:border-t-0 md:border-l" aria-labelledby="recruitment-title">
+        <h2 id="recruitment-title" class="flex items-center gap-2 text-base font-semibold">
+          <RiBarChartGroupedLine class="size-5 text-primary" aria-hidden="true" />
+          招聘分析
+        </h2>
+        <p class="max-w-xs text-sm leading-6 text-muted-foreground">按城市和职位比较薪资、学历与经验分布。</p>
+        <UiButton variant="outline" class="mt-auto" as-child>
+          <RouterLink to="/recruitment">选择城市与职位<RiArrowRightSLine aria-hidden="true" /></RouterLink>
+        </UiButton>
+      </section>
+    </UiCard>
 
     <UiCard
       v-if="canViewDashboard"
@@ -184,78 +223,34 @@ onMounted(loadOverview)
       </UiCardContent>
     </UiCard>
 
-    <section v-if="shortcuts.length || !canViewDashboard" class="min-w-0 space-y-2" aria-labelledby="shortcuts-title">
-      <h2 id="shortcuts-title" class="text-sm font-semibold">授权快捷入口</h2>
-      <UiCard v-if="!shortcuts.length" class="gap-2 py-2">
-        <UiCardContent class="px-4 text-sm text-muted-foreground">
-          当前账号暂无可用的授权快捷入口。
-        </UiCardContent>
-      </UiCard>
-      <div v-else class="grid min-w-0 grid-cols-2 items-stretch gap-2 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        <UiButton
-          v-for="item in shortcuts"
-          :key="item.path"
-          variant="outline"
-          class="h-full min-h-10 min-w-0 justify-start whitespace-normal border-border bg-card p-2.5 text-left"
-          as-child
-        >
+    <section class="min-w-0 divide-y rounded-xl border bg-card px-4 text-sm" aria-label="账号与授权">
+      <nav v-if="shortcuts.length || !canViewDashboard" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" aria-labelledby="shortcuts-title">
+        <h2 id="shortcuts-title" class="font-medium text-muted-foreground">授权快捷入口</h2>
+        <p v-if="!shortcuts.length" class="text-xs text-muted-foreground">当前账号暂无可用的授权快捷入口。</p>
+        <UiButton v-for="item in shortcuts" :key="item.path" variant="ghost" size="sm" class="max-w-full" as-child>
           <RouterLink :to="item.path">
-            <span class="flex w-full min-w-0 flex-col gap-1">
-              <span class="flex min-w-0 items-center gap-1.5">
-                <component :is="menuIcon(item.path, item.icon)" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span class="min-w-0 truncate font-semibold">{{ item.title }}</span>
-              </span>
-            </span>
+            <component :is="menuIcon(item.path, item.icon)" aria-hidden="true" />
+            <span class="truncate">{{ item.title }}</span>
           </RouterLink>
+        </UiButton>
+      </nav>
+      <div class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2" :aria-busy="accessState === 'loading'">
+        <h2 class="font-medium text-muted-foreground">当前角色</h2>
+        <span v-if="accessState === 'loading'" role="status">正在读取角色信息…</span>
+        <template v-else-if="accessState !== 'ready'">
+          <span role="alert" class="text-destructive">{{ accessState === 'forbidden' ? '当前账号无权读取角色信息' : '角色信息读取失败' }}</span>
+          <UiButton variant="outline" size="sm" @click="loadAccess">重试角色信息</UiButton>
+        </template>
+        <template v-else-if="access">
+          <span class="break-all font-medium">{{ access.name }}</span>
+          <StatusBadge :tone="currentRole.tone">{{ currentRole.label }}</StatusBadge>
+          <span class="tabular-nums text-muted-foreground">{{ number.format(access.permissions.length) }} 项权限</span>
+        </template>
+        <UiButton v-if="canViewProfile" variant="ghost" size="sm" class="ml-auto" as-child>
+          <RouterLink to="/console/profile">查看权限明细<RiArrowRightSLine aria-hidden="true" /></RouterLink>
         </UiButton>
       </div>
+      <p v-if="!canViewDashboard" class="py-2 text-xs text-muted-foreground">当前账号未获数据看板权限。如需访问，请联系管理员。</p>
     </section>
-
-    <p v-if="!canViewDashboard" class="text-xs text-muted-foreground">当前账号未获数据看板权限。如需访问，请联系管理员。</p>
-
-    <UiCard class="min-w-0 gap-2 py-3" :aria-busy="accessState === 'loading'">
-      <UiCardHeader class="flex flex-wrap items-center justify-between gap-2 px-4">
-        <h2 class="text-sm font-semibold">当前角色与权限概览</h2>
-        <UiButton v-if="canViewProfile" variant="outline" size="sm" as-child>
-          <RouterLink to="/console/profile">
-            查看权限明细
-            <RiArrowRightSLine class="size-4" aria-hidden="true" />
-          </RouterLink>
-        </UiButton>
-      </UiCardHeader>
-      <UiCardContent class="px-4">
-        <div v-if="accessState === 'loading'" role="status" class="min-h-16 space-y-2">
-          <span class="sr-only">正在读取角色信息</span>
-          <UiSkeleton class="h-4 w-36" />
-          <UiSkeleton class="h-3 w-3/4" />
-          <UiSkeleton class="h-3 w-20" />
-        </div>
-        <UiAlert v-else-if="accessState !== 'ready'" variant="destructive" role="alert">
-          <UiAlertTitle>
-            {{ accessState === 'forbidden' ? '当前账号无权读取角色信息' : '角色信息读取失败' }}
-          </UiAlertTitle>
-          <UiAlertDescription>请重新读取角色与权限。</UiAlertDescription>
-          <UiButton variant="outline" size="sm" class="mt-2 justify-self-start" @click="loadAccess">
-            重试角色信息
-          </UiButton>
-        </UiAlert>
-        <div v-else-if="access" class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
-          <div class="min-w-0 space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <p class="min-w-0 break-all font-mono text-sm font-semibold">{{ access.name }}</p>
-              <StatusBadge :tone="currentRole.tone">{{ currentRole.label }}</StatusBadge>
-            </div>
-            <p class="line-clamp-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{{ access.remark || '暂无角色备注' }}</p>
-          </div>
-          <div class="min-w-0 space-y-1 border-t pt-2 md:border-l md:border-t-0 md:pl-4 md:pt-0">
-            <p class="text-xs font-medium">
-              <span class="mr-1 font-mono text-2xl font-semibold tabular-nums">{{ number.format(access.permissions.length) }}</span>
-              项权限
-            </p>
-            <p v-if="!access.permissions.length" role="status" class="text-sm text-muted-foreground">尚未分配权限。</p>
-          </div>
-        </div>
-      </UiCardContent>
-    </UiCard>
   </section>
 </template>

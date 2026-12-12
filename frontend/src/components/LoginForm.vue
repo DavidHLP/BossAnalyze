@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RiErrorWarningLine } from '@remixicon/vue'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useSession } from '@/composables/useSession'
 import AuthPasswordInput from '@/components/AuthPasswordInput.vue'
@@ -20,9 +20,8 @@ const canRestore = ref(false)
 let active = true
 let leaveCount = 0
 
-function validateEmail(event: FocusEvent) {
+function validateEmail(field: HTMLInputElement) {
   if (pending.value) return
-  const field = event.target as HTMLInputElement
   emailError.value = field.validity.valueMissing ? '请输入邮箱地址。'
     : field.validity.typeMismatch ? '请输入有效的邮箱地址。' : ''
 }
@@ -69,8 +68,19 @@ async function retrySession() {
   }
 }
 
-async function submit() {
+async function submit(event: SubmitEvent) {
   if (pending.value) return
+  const fields = (event.currentTarget as HTMLFormElement).elements
+  const address = fields.namedItem('email') as HTMLInputElement
+  const secret = fields.namedItem('password') as HTMLInputElement
+  validateEmail(address)
+  passwordError.value = secret.validity.valueMissing ? '请输入密码。' : ''
+  if (emailError.value || passwordError.value) {
+    await nextTick()
+    const first = emailError.value ? address : secret
+    first.focus()
+    return
+  }
   const returnAfterAuthentication = authenticationReturn()
   action.value = 'login'
   error.value = ''
@@ -91,15 +101,15 @@ async function submit() {
 </script>
 
 <template>
-  <section class="flex flex-col gap-7" aria-labelledby="login-title">
+  <section class="flex flex-col gap-5" aria-labelledby="login-title">
     <div class="flex flex-col gap-2">
       <h1 id="login-title" class="text-3xl font-semibold tracking-tight">登录你的账号</h1>
       <p class="text-sm text-muted-foreground">使用邮箱和密码登录。</p>
     </div>
 
-    <form :aria-busy="pending" @submit.prevent="submit">
-      <UiFieldGroup class="gap-5">
-        <UiField>
+    <form novalidate :aria-busy="pending" @submit.prevent="submit">
+      <UiFieldGroup class="gap-3">
+        <UiField class="gap-1">
           <UiFieldLabel for="email" class="text-sm">邮箱</UiFieldLabel>
           <UiInput
             id="email"
@@ -109,16 +119,16 @@ async function submit() {
             autocomplete="username"
             :aria-invalid="Boolean(emailError)"
             :aria-describedby="emailError ? 'login-email-error' : error ? 'login-error' : undefined"
-            @blur="validateEmail"
+            @blur="validateEmail($event.target as HTMLInputElement)"
             @input="emailError = ''"
             placeholder="请输入邮箱"
             required
             :readonly="pending"
             :aria-disabled="pending"
           />
-          <UiFieldError v-if="emailError" id="login-email-error">{{ emailError }}</UiFieldError>
+          <UiFieldError class="min-h-5" id="login-email-error">{{ emailError }}</UiFieldError>
         </UiField>
-        <UiField>
+        <UiField class="gap-1">
           <UiFieldLabel for="password" class="text-sm">密码</UiFieldLabel>
           <AuthPasswordInput
             id="password"
@@ -133,7 +143,7 @@ async function submit() {
             required
             :pending="pending"
           />
-          <UiFieldError v-if="passwordError" id="login-password-error">{{ passwordError }}</UiFieldError>
+          <UiFieldError class="min-h-5" id="login-password-error">{{ passwordError }}</UiFieldError>
         </UiField>
         <p
           v-if="error"
@@ -166,6 +176,7 @@ async function submit() {
           没有账号？
           <RouterLink class="font-medium text-foreground underline underline-offset-4" :to="{ path: '/register', query: { redirect: route.query.redirect } }">注册账号</RouterLink>
         </p>
+        <p class="text-center text-xs text-muted-foreground">如需系统分配账号或调整访问权限，请联系系统管理员。</p>
       </UiFieldGroup>
     </form>
 
