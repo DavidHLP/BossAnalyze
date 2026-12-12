@@ -845,18 +845,15 @@ onUnmounted(() => {
 
     <UiDialog v-model:open="previewOpen">
       <UiDialogContent
-        class="flex h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-none p-4 sm:max-w-6xl sm:p-6"
+        class="fixed inset-0 row-auto flex h-dvh max-h-dvh w-full flex-col gap-2 overflow-hidden rounded-none p-0 sm:max-w-none"
         @close-auto-focus="restoreActionFocus($event, previewTrigger, mainHeading)"
       >
-        <UiDialogHeader class="shrink-0 pr-8">
+        <UiDialogHeader class="shrink-0 pt-4 pr-14 pl-4">
           <UiDialogTitle>全屏预览</UiDialogTitle>
-          <UiDialogDescription>按 A4 页面比例显示，滚动查看全部页面。按 Esc 关闭。</UiDialogDescription>
+          <UiDialogDescription>原尺寸或放大时，可左右滑动查看 A4 页面。</UiDialogDescription>
         </UiDialogHeader>
-        <div role="region" aria-label="简历页面" tabindex="0"
-          class="min-h-0 flex-1 overflow-auto border bg-muted/40 p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:p-4">
-          <ResumePreview :content="markdown" :images="images" :compact="compact" :theme-id="themeId" />
-        </div>
-        <UiDialogFooter class="shrink-0">
+        <ResumePreview reader :content="markdown" :images="images" :compact="compact" :theme-id="themeId" />
+        <UiDialogFooter class="shrink-0 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <DialogClose as-child><UiButton variant="outline">关闭预览</UiButton></DialogClose>
         </UiDialogFooter>
       </UiDialogContent>
@@ -1009,12 +1006,12 @@ onUnmounted(() => {
           </div>
         </UiAlertDescription>
       </UiAlert>
-      <div class="flex gap-2 md:hidden" role="group" aria-label="简历工作区">
+      <div class="flex gap-2 xl:hidden" role="group" aria-label="简历工作区">
         <UiButton size="sm" variant="outline" :aria-pressed="mode === 'edit'" @click="mode = 'edit'">编辑</UiButton>
         <UiButton size="sm" variant="outline" :aria-pressed="mode === 'preview'" @click="mode = 'preview'">预览</UiButton>
       </div>
-      <div class="grid min-w-0 flex-1 gap-4 md:min-h-0" :class="splitPreview ? 'md:grid-cols-2' : ''">
-        <div class="flex min-w-0 flex-col overflow-hidden border bg-card md:min-h-0" :class="{ 'max-md:hidden': mode === 'preview' }">
+      <div class="grid min-w-0 flex-1 gap-4 md:min-h-0" :class="splitPreview ? 'xl:grid-cols-2' : ''">
+        <div class="flex min-w-0 flex-col overflow-hidden border bg-card md:min-h-0" :class="{ 'max-xl:hidden': mode === 'preview' }">
           <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="font-medium">简历编辑</h2>
@@ -1085,7 +1082,7 @@ onUnmounted(() => {
             </UiCollapsible>
           </div>
         </div>
-        <div class="flex min-w-0 flex-col overflow-hidden border bg-muted/40 md:min-h-0" :class="{ 'max-md:hidden': mode === 'edit' }">
+        <div class="flex min-w-0 flex-col overflow-hidden border bg-muted/40 md:min-h-0" :class="{ 'max-xl:hidden': mode === 'edit' }">
           <div class="flex shrink-0 flex-col gap-2 border-b bg-card px-3 py-2">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 class="font-medium">实时预览</h2>
@@ -1096,7 +1093,7 @@ onUnmounted(() => {
               <UiButton type="button" size="sm" variant="outline" class="ml-auto" @click="openFullPreview($event)">全屏预览</UiButton>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <div class="hidden items-center gap-0.5 rounded-md bg-muted/55 p-0.5 md:inline-flex" role="group" aria-label="工作区布局">
+              <div class="hidden items-center gap-0.5 rounded-md bg-muted/55 p-0.5 xl:inline-flex" role="group" aria-label="工作区布局">
                 <UiButton type="button" size="sm" :variant="splitPreview ? 'ghost' : 'secondary'" :aria-pressed="!splitPreview" title="单栏预览，正文更大" @click="splitPreview = false">单栏</UiButton>
                 <UiButton type="button" size="sm" :variant="splitPreview ? 'secondary' : 'ghost'" :aria-pressed="splitPreview" title="编辑与预览并排" @click="splitPreview = true">并排</UiButton>
               </div>

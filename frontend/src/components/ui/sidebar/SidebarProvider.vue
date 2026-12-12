@@ -6,7 +6,7 @@ import { TooltipProvider } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { Sheet } from '@/components/ui/sheet'
 import { shouldToggleSidebar } from '@/lib/sidebar-shortcut'
-import { provideSidebarContext, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_MOBILE_BREAKPOINT, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from './utils'
+import { provideSidebarContext, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from './utils'
 
 const props = withDefaults(defineProps<{
   defaultOpen?: boolean
@@ -21,7 +21,7 @@ const emits = defineEmits<{
   'update:open': [open: boolean]
 }>()
 
-const isMobile = useMediaQuery(`(max-width: ${SIDEBAR_MOBILE_BREAKPOINT - 1}px)`)
+const isMobile = useMediaQuery('(width < 64rem)')
 const openMobile = ref(false)
 watch(isMobile, (mobile) => {
   if (!mobile) openMobile.value = false

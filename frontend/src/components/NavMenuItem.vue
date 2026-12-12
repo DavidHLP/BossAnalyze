@@ -44,7 +44,7 @@ async function revealGroup() {
           as-child
           :tooltip="linkTitle"
           :is-active="current"
-          class="h-9 min-w-0 text-sm group-data-[collapsible=icon]:hidden"
+          class="h-10 min-w-0 text-sm group-data-[collapsible=icon]:hidden"
         >
           <RouterLink
             :to="item.path"
@@ -61,7 +61,7 @@ async function revealGroup() {
             :tooltip="title"
             :aria-label="item.path ? `${collapsed || !open ? '展开' : '折叠'}${title}子菜单` : undefined"
             :is-active="active && (collapsed || !item.path)"
-            class="h-9 text-sm"
+            class="h-10 text-sm"
             :class="item.path && 'min-h-10 w-10 shrink-0 justify-center'"
             @click="revealGroup"
           >
@@ -89,7 +89,7 @@ async function revealGroup() {
     </UiSidebarMenuItem>
   </UiCollapsible>
   <UiSidebarMenuItem v-else-if="item.path">
-    <UiSidebarMenuButton as-child :tooltip="linkTitle" :is-active="selected" class="h-9 text-sm">
+    <UiSidebarMenuButton as-child :tooltip="linkTitle" :is-active="selected" class="h-10 text-sm">
       <RouterLink
         :to="item.path"
         :aria-current="current ? 'page' : undefined"

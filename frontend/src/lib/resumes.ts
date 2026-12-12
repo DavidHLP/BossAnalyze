@@ -784,5 +784,18 @@ export function resumeLineDiff(previous: string, next: string) {
     }
   }
   for (let i = left; i < before.length; i++) lines.push({ kind: 'unchanged', text: before[i]! })
-  return { lines, limited }
+  const changes: number[] = []
+  lines.forEach((line, index) => {
+    if (line.kind !== 'unchanged' && (!index || lines[index - 1]!.kind === 'unchanged')) changes.push(index)
+  })
+  return { lines, limited, changes }
+}
+
+export function resumeComparison<T extends { id: string; commitTime?: string | number }>(a: T, b: T, commits: CommitParents) {
+  const first = resumeStamp(a.commitTime)
+  const second = resumeStamp(b.commitTime)
+  if (first && second && first !== second) return first < second ? { from: a, to: b } : { from: b, to: a }
+  const relation = resumeFirstParentRelation(a.id, b.id, commits)
+  const swap = relation === 'reverse' || (relation === 'separate' && a.id > b.id)
+  return swap ? { from: b, to: a } : { from: a, to: b }
 }
