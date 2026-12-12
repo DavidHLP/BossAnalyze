@@ -178,6 +178,10 @@ onMounted(load)
           :rows="snapshot.otherSources"
           :total-visits="snapshot.visits"
         />
+        <p v-if="snapshot.missingInternalBreakdown" class="col-span-full text-sm text-muted-foreground">
+          {{ snapshot.countries.length ? '快照未单列内网访问量。' : '快照未提供可定位的国家或地区，也未单列内网访问量。' }}
+          <RouterLink to="/console/logs" class="text-primary underline underline-offset-4">查看扩展日志中的 IP 地理分布</RouterLink>
+        </p>
       </div>
 
       <UiCard class="min-w-0 gap-1 py-1.5">
