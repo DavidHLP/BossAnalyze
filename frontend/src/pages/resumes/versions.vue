@@ -105,7 +105,18 @@ const canConfirm = computed(() => {
 })
 
 watch([source, target], () => { confirmed.value = false }, { flush: 'sync' })
+const selectedPair = computed(() => {
+  if (!from.value || !to.value || from.value === to.value) return null
+  const start = history.value.find(item => item.id === from.value)
+  const end = history.value.find(item => item.id === to.value)
+  return start && end ? resumeComparison(start, end, history.value) : null
+})
 watch([from, to], () => { range.value = comparison.value = null })
+watch(selectedPair, pair => {
+  if (!pair || pair.from.id === from.value) return
+  from.value = pair.from.id
+  to.value = pair.to.id
+})
 
 async function read(reset = false) {
   const generation = revision
@@ -198,14 +209,11 @@ function showChange(index: number) {
 }
 
 async function readRange() {
-  if (from.value === to.value || busy.value) return
-  const start = history.value.find(item => item.id === from.value)
-  const end = history.value.find(item => item.id === to.value)
-  if (!start || !end) return
+  if (!selectedPair.value || busy.value) return
   detailError.value = ''
   range.value = null
   changeIndex.value = 0
-  comparison.value = resumeComparison(start, end, history.value)
+  comparison.value = selectedPair.value
   void nextTick(() => {
     if (lineDiff.value?.changes.length) {
       diffList.value?.scrollIntoView({ block: 'nearest' })
@@ -434,6 +442,8 @@ async function submit() {
               <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                 <button type="button" class="min-w-0 max-w-full truncate text-left text-sm font-medium leading-5 hover:underline"
                   :title="item.message || '无修改说明'" @click="showSnapshot(item, $event)">{{ item.message || '无修改说明' }}</button>
+                <UiBadge v-if="from === item.id" variant="secondary">版本 A</UiBadge>
+                <UiBadge v-if="to === item.id" variant="secondary">版本 B</UiBadge>
                 <UiBadge v-if="item.id === record.headCommit" variant="secondary">当前版本</UiBadge>
                 <UiBadge v-if="item.commitType === 'merge'" variant="secondary">合并版本</UiBadge>
               </div>
@@ -446,7 +456,7 @@ async function submit() {
             </div>
             <div class="flex flex-wrap items-center gap-1 sm:shrink-0">
               <UiButton variant="outline" size="sm" @click="showSnapshot(item, $event)">查看内容</UiButton>
-              <UiButton :variant="from === item.id || to === item.id ? 'secondary' : 'outline'" size="sm" :disabled="Boolean(busy)" :aria-pressed="from === item.id || to === item.id" @click="pickCompare(item)">比较</UiButton>
+              <UiButton :variant="from === item.id || to === item.id ? 'secondary' : 'outline'" size="sm" :disabled="Boolean(busy)" :aria-pressed="from === item.id || to === item.id" @click="pickCompare(item)">选作对比</UiButton>
               <UiDropdownMenu>
                 <UiDropdownMenuTrigger as-child>
                   <UiButton variant="ghost" size="sm" :disabled="Boolean(busy)"
@@ -495,30 +505,31 @@ async function submit() {
           <p class="text-xs leading-normal text-muted-foreground">选择两个版本，按保存时间从早到晚比较。时间相同或缺失时，优先按前后关系排序。</p>
           <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             <UiField class="gap-1">
-              <UiFieldLabel for="range-from" class="text-xs">版本 A</UiFieldLabel>
+              <UiFieldLabel for="range-from" class="text-xs">版本 A（较早版本）</UiFieldLabel>
               <UiSelect id="range-from" v-model="from" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">{{ versionLabel(item) }} · {{ item.message }}</option></UiSelect>
             </UiField>
             <UiField class="gap-1">
-              <UiFieldLabel for="range-to" class="text-xs">版本 B</UiFieldLabel>
+              <UiFieldLabel for="range-to" class="text-xs">版本 B（较晚版本）</UiFieldLabel>
               <UiSelect id="range-to" v-model="to" :disabled="Boolean(busy)"><option value="">选择版本</option><option v-for="(item, index) in history" :key="index" :value="item.id">{{ versionLabel(item) }} · {{ item.message }}</option></UiSelect>
             </UiField>
           </div>
-          <UiButton type="submit" size="sm" class="self-start" :disabled="Boolean(busy) || !from || !to || from === to">比较</UiButton>
+          <UiButton type="submit" size="sm" class="self-start" :disabled="Boolean(busy) || !selectedPair">比较</UiButton>
           <p v-if="rangeRelation === 'separate'" role="status" class="text-xs">两个版本不在同一条版本线上。下方仍可比较正文。</p>
           <p v-else-if="rangeRelation === 'reverse'" role="status" class="text-xs">时间顺序与版本沿革相反，区间记录按版本沿革显示。</p>
           <section v-if="lineDiff" aria-labelledby="line-diff-title" class="flex min-w-0 flex-col gap-1.5 text-xs">
             <div class="flex flex-wrap items-center gap-2">
-              <h3 id="line-diff-title" class="text-sm font-medium">正文逐行对比</h3>
+              <h3 id="line-diff-title" class="text-sm font-medium wrap-anywhere">
+                正文逐行对比
+                <span v-if="comparison" class="block text-xs font-normal tabular-nums">
+                  版本 A {{ versionLabel(comparison.from) }} → 版本 B {{ versionLabel(comparison.to) }}
+                </span>
+              </h3>
               <span role="status">{{ lineDiff.changes.length ? `第 ${changeIndex + 1} / ${lineDiff.changes.length} 处变化` : '正文相同' }}</span>
               <template v-if="lineDiff.changes.length > 1">
                 <UiButton type="button" variant="outline" size="sm" :disabled="!changeIndex" @click="showChange(changeIndex - 1)">上一处</UiButton>
                 <UiButton type="button" variant="outline" size="sm" :disabled="changeIndex >= lineDiff.changes.length - 1" @click="showChange(changeIndex + 1)">下一处</UiButton>
               </template>
             </div>
-            <p v-if="comparison" class="flex flex-wrap gap-2 wrap-anywhere tabular-nums">
-              <span>基准 {{ versionLabel(comparison.from) }}</span>
-              <span>→ 对比 {{ versionLabel(comparison.to) }}</span>
-            </p>
             <p v-if="lineDiff.limited" class="text-xs text-muted-foreground">改动区间较大，中间部分按整段删除和新增显示。</p>
             <p v-if="!lineDiff.lines.length" class="text-muted-foreground">两份正文均为空。</p>
             <ul v-else ref="diffList" tabindex="0" aria-label="逐行正文差异" class="relative max-h-[55dvh] scroll-mt-36 overflow-auto border font-mono text-sm">
