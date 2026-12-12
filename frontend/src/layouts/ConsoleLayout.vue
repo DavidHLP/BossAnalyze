@@ -69,7 +69,7 @@ watch(() => route.path, async () => {
     >跳过导航</a>
     <AppSidebar @open-auto-focus="sidebarPath = route.path" @close-auto-focus="restoreNavigationFocus" />
     <UiSidebarInset class="min-w-0 max-lg:pt-(--console-header-height)">
-      <header class="console-header flex h-(--console-header-height) shrink-0 items-center gap-2 border-b bg-background px-4 sm:gap-3 md:px-6 lg:bg-card">
+      <header class="console-header flex h-(--console-header-height) shrink-0 items-center gap-2 border-b px-4 sm:gap-3 md:px-6">
         <UiSidebarTrigger class="-ml-1 max-lg:size-10" title="切换侧栏（⌘B / Ctrl+B）" />
         <UiBreadcrumb class="min-w-0 flex-1">
           <UiBreadcrumbList class="flex-nowrap text-sm">
@@ -138,6 +138,7 @@ watch(() => route.path, async () => {
     top: 0;
     inset-inline: 0;
     z-index: 20;
+    background-color: var(--background);
   }
 }
 </style>

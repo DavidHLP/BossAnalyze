@@ -88,7 +88,7 @@ onMounted(() => {
     <section
       id="account-access"
       tabindex="-1"
-      class="scroll-mt-6 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+      class="scroll-mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
       aria-labelledby="account-access-title"
     >
       <UiCard class="flex-row flex-wrap items-center justify-between gap-4 p-5">
@@ -111,7 +111,7 @@ onMounted(() => {
       <section
         id="service-status"
         tabindex="-1"
-        class="h-full scroll-mt-6 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+        class="h-full scroll-mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
         aria-labelledby="service-status-title"
       >
         <UiCard class="h-full gap-4 py-5" :aria-busy="healthState === 'loading'">
@@ -178,7 +178,7 @@ onMounted(() => {
       <section
         id="appearance"
         tabindex="-1"
-        class="h-full scroll-mt-6 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+        class="h-full scroll-mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
         aria-labelledby="appearance-title"
       >
         <UiCard class="h-full gap-4 py-5">
@@ -199,7 +199,7 @@ onMounted(() => {
               <label
                 v-for="option in themeOptions"
                 :key="option.value"
-                class="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border p-2 text-sm hover:border-primary"
+                class="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-md border p-2 text-sm"
                 :class="themeMode === option.value ? 'border-primary bg-accent text-accent-foreground' : 'border-border'"
               >
                 <component :is="option.icon" class="size-5" aria-hidden="true" />

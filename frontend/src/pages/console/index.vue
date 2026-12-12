@@ -122,7 +122,7 @@ onMounted(loadOverview)
     <UiCard class="grid min-w-0 gap-0 py-0 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <section class="flex min-h-44 min-w-0 flex-col items-start gap-3 p-5" aria-labelledby="resume-title" :aria-busy="resumeState === 'loading'">
         <h2 id="resume-title" class="flex items-center gap-2 font-medium text-muted-foreground">
-          <RiFileEditLine class="size-5 text-primary" aria-hidden="true" />
+          <RiFileEditLine class="size-5" aria-hidden="true" />
           最近更新的简历
         </h2>
         <p v-if="resumeState === 'loading'" role="status" class="text-muted-foreground">正在读取简历…</p>
@@ -143,9 +143,9 @@ onMounted(loadOverview)
           </UiButton>
         </div>
       </section>
-      <section class="flex min-w-0 flex-col items-start gap-3 border-t bg-muted/40 p-5 md:border-t-0 md:border-l" aria-labelledby="recruitment-title">
+      <section class="flex min-w-0 flex-col items-start gap-3 border-t p-5 md:border-t-0 md:border-l" aria-labelledby="recruitment-title">
         <h2 id="recruitment-title" class="flex items-center gap-2 text-base font-semibold">
-          <RiBarChartGroupedLine class="size-5 text-primary" aria-hidden="true" />
+          <RiBarChartGroupedLine class="size-5" aria-hidden="true" />
           招聘分析
         </h2>
         <p class="max-w-xs text-sm leading-6 text-muted-foreground">按城市和职位比较薪资、学历与经验分布。</p>
@@ -223,7 +223,7 @@ onMounted(loadOverview)
       </UiCardContent>
     </UiCard>
 
-    <section class="min-w-0 divide-y rounded-xl border bg-card px-4 text-sm" aria-label="账号与授权">
+    <section class="min-w-0 divide-y border bg-card px-4 text-sm" aria-label="账号与授权">
       <nav v-if="shortcuts.length || !canViewDashboard" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" aria-labelledby="shortcuts-title">
         <h2 id="shortcuts-title" class="font-medium text-muted-foreground">授权快捷入口</h2>
         <p v-if="!shortcuts.length" class="text-xs text-muted-foreground">当前账号暂无可用的授权快捷入口。</p>

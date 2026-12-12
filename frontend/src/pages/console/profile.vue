@@ -109,7 +109,7 @@ onMounted(loadOverview)
           <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.85fr)]">
             <div class="flex min-w-0 items-center gap-3">
               <UiAvatar class="size-12 shrink-0" aria-hidden="true">
-                <UiAvatarFallback class="bg-accent text-lg font-semibold text-accent-foreground">
+                <UiAvatarFallback class="bg-muted text-lg font-semibold text-foreground">
                   {{ initial }}
                 </UiAvatarFallback>
               </UiAvatar>
@@ -202,12 +202,12 @@ onMounted(loadOverview)
                 <li
                   v-for="permission in access.permissions"
                   :key="permission"
-                  class="min-w-0 space-y-1 rounded-md bg-muted/60 px-3 py-2"
+                  class="min-w-0 space-y-1 px-3 py-2"
                 >
                   <p v-if="namesByPermission.has(permission)" class="break-words text-sm font-medium">
                     {{ namesByPermission.get(permission) }}
                   </p>
-                  <code class="block break-all font-mono text-xs text-muted-foreground">{{ permission }}</code>
+                  <code class="inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{{ permission }}</code>
                 </li>
               </ul>
             </UiCollapsibleContent>

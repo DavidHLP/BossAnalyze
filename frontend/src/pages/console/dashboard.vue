@@ -109,7 +109,7 @@ onMounted(load)
     <dl
       v-if="!failed"
       :aria-busy="pending"
-      class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4"
+      class="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4"
     >
       <div v-for="(metric, index) in metrics" :key="metric.title" class="flex min-w-0 flex-col bg-card px-3 py-2 sm:p-4">
         <dt class="text-sm font-medium text-muted-foreground">{{ metric.title }}</dt>

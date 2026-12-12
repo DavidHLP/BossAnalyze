@@ -193,7 +193,7 @@ onMounted(refresh)
       </UiAlert>
 
       <p v-if="totals.result === 'empty' && snapshot.result !== 'empty'" class="text-sm text-muted-foreground">暂无访问概览缓存。</p>
-      <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4" :aria-busy="refreshPending">
+      <dl class="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4" :aria-busy="refreshPending">
         <div v-for="metric in metrics" :key="metric.name" class="flex min-w-0 flex-col bg-card px-3 py-2 sm:p-4">
           <dt class="text-sm font-medium text-muted-foreground">{{ metric.name }}</dt>
           <dd class="flex min-h-8 min-w-0 flex-1 items-center [overflow-wrap:anywhere] font-mono text-xl font-semibold tabular-nums sm:text-2xl">
