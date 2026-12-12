@@ -101,6 +101,36 @@ test('同账号跨标签竞争只提交一次，受理后跨路由和刷新保�
   assert.equal(posts, 2)
 })
 
+test('空缓存中新触发的分析收到首份快照后刷新访问概览', async t => {
+  let ready = false
+  const { page } = await logsSession(t, {
+    async configure(context) {
+      await context.route(triggerRoute, route => {
+        ready = true
+        return route.fulfill({ status: 200, contentType: 'text/plain', body: '分析任务已触发' })
+      })
+      await context.route('**/logs/dashboard/stats', route => ready
+        ? route.fulfill({ json: { code: 200, data: {
+          generatedAt: '2026-11-20T10:00:00.000Z',
+          overview: { totalVisits: 42 },
+          weekdayStatistics: { weekdayStats: {} },
+        } } })
+        : route.fulfill({ status: 204 }))
+      await context.route('**/logs/stats', route => ready
+        ? route.fulfill({ json: { code: 200, data: { totalVisits: 42, uniqueIps: 6 } } })
+        : route.fulfill({ status: 204 }))
+    },
+  })
+  await page.getByText('尚未生成快照。生成后可刷新读取。').waitFor()
+  await page.clock.install()
+  await trigger(page).click()
+  await confirm(page).click()
+  await receipt(page).waitFor()
+  await page.clock.fastForward(10_001)
+  await page.getByText('已读取到更新的日志快照').waitFor({ timeout: 3000 })
+  await page.getByRole('region', { name: '快照指标' }).getByText('42', { exact: true }).waitFor()
+})
+
 test('读取日志区分初次延迟、同一快照、读取失败、空缓存与真零', async t => {
   const time = '2026-11-20T10:00:00.000Z'
   let phase = 'sample'
