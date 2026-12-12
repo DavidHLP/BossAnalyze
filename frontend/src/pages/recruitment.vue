@@ -69,6 +69,7 @@ const sourcesUnavailable = computed(() =>
   [cityState.value, positionState.value, rankingState.value].every((state) => state === 'error'),
 )
 const rankingLimit = ref('10')
+const rankingExpanded = ref(false)
 const selected = shallowRef<JobSample | null>(null)
 const sampleView = ref('chart')
 const formError = ref('')
@@ -94,6 +95,7 @@ let sheetTrigger: HTMLElement | null = null
 const page = ref(1)
 const size = ref<number>(defaultSampleSize)
 const coordinateFilter = shallowRef<{ x: number; y: number } | null>(null)
+const coordinateDetails = ref(false)
 const coordinatePage = ref(1)
 const samplePage = computed({
   get: () => coordinateFilter.value ? coordinatePage.value : page.value,
@@ -102,13 +104,33 @@ const samplePage = computed({
     else page.value = value
   },
 })
-watch([jobs, applied], () => { coordinateFilter.value = null })
+watch([jobs, applied], () => {
+  coordinateFilter.value = null
+  coordinateDetails.value = false
+})
 
 function filterSamples(point: { x: number; y: number }) {
   coordinateFilter.value = point
   coordinatePage.value = 1
-  sampleView.value = 'details'
-  void nextTick(() => document.getElementById('job-samples-title')?.focus())
+  if (mobile.value) {
+    sampleView.value = 'details'
+    void nextTick(() => document.getElementById('job-samples-title')?.focus())
+  }
+}
+
+function showSamples() {
+  const title = document.getElementById('job-samples-title')
+  title?.focus({ preventScroll: true })
+  title?.scrollIntoView({ block: 'start' })
+}
+
+async function returnToChart() {
+  coordinateDetails.value = false
+  await nextTick()
+  analysisTitle.value?.scrollIntoView({ block: 'start' })
+  const point = analysisTitle.value?.closest('section')?.querySelector<SVGCircleElement>('circle[aria-pressed="true"]')
+  const target = point ?? analysisTitle.value
+  target?.focus({ preventScroll: true })
 }
 let positionRequest = 0
 const cityOptions = computed(() => [
@@ -234,6 +256,7 @@ watch(rankingLimit, () => {
 })
 async function loadRanking() {
   if (rankingState.value === 'loading') return
+  rankingExpanded.value = false
   rankingState.value = 'loading'
   ranking.value = []
   try {
@@ -349,10 +372,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="@container flex min-w-0 flex-col gap-3" aria-labelledby="recruitment-title">
+  <section class="@container flex min-w-0 flex-col gap-3 xl:gap-2" aria-labelledby="recruitment-title">
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 id="recruitment-title" class="text-2xl font-semibold tracking-tight">招聘数据分析</h1>
+        <h1 id="recruitment-title" class="text-2xl font-semibold tracking-tight xl:text-xl">招聘数据分析</h1>
         <p class="hidden text-xs text-muted-foreground @3xl:block">比较职位样本的薪资、学历与经验分布</p>
       </div>
       <a
@@ -368,7 +391,7 @@ onMounted(async () => {
     </UiAlert>
 
     <form
-      class="min-w-0 space-y-2 rounded-lg border bg-card px-3 py-2"
+      class="min-w-0 space-y-2 rounded-lg border bg-card px-3 py-2 xl:space-y-1 xl:py-1"
       aria-label="招聘分析筛选"
       @submit.prevent="submitDraft()"
     >
@@ -504,7 +527,7 @@ onMounted(async () => {
       class="grid min-w-0 grid-cols-3 divide-x rounded-lg border bg-card"
       aria-label="已应用条件的核心指标"
     >
-      <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-2 py-1.5 sm:px-3">
+      <div v-for="metric in metrics" :key="metric.label" class="relative min-w-0 px-2 py-1.5 sm:px-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-3 xl:py-1">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-xs font-medium text-muted-foreground">{{ metric.label }}</h2>
           <component :is="metric.icon" class="hidden size-3.5 shrink-0 text-accent-data-foreground sm:block" aria-hidden="true" />
@@ -533,13 +556,13 @@ onMounted(async () => {
     <div class="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] xl:items-start">
       <section
         v-show="!mobile || sampleView === 'chart'"
-        class="flex min-w-0 flex-col rounded-lg border bg-card xl:min-h-[21.25rem]"
+        class="flex min-w-0 flex-col rounded-lg border bg-card xl:h-[21.25rem]"
         :aria-busy="queryPending"
         aria-labelledby="sample-analysis-title"
       >
         <header class="flex shrink-0 items-start justify-between gap-2 border-b-[0.5px] border-border/70 px-3 py-2">
           <div class="min-w-0">
-            <h2 id="sample-analysis-title" ref="analysisTitle" tabindex="-1" class="flex items-center gap-1.5 text-sm font-semibold">
+            <h2 id="sample-analysis-title" ref="analysisTitle" tabindex="-1" class="flex scroll-mt-20 items-center gap-1.5 text-sm font-semibold">
               <RiLineChartLine class="size-3.5 shrink-0 text-accent-data-foreground" aria-hidden="true" />
               <span class="truncate">{{ applied ? `${axesScope(applied)}分布` : '职位样本分析' }}</span>
             </h2>
@@ -587,13 +610,22 @@ onMounted(async () => {
           <p class="max-w-md text-xs text-muted-foreground">当前条件没有返回所选维度均有效的样本，可调整城市、职位或分析维度。</p>
         </div>
         <div v-else-if="applied" class="min-h-0 flex-1 overflow-y-auto">
-          <ScatterPlot :jobs="jobs" :x="applied.x" :y="applied.y" @select="filterSamples" />
+          <ScatterPlot
+            v-model:details="coordinateDetails" :mobile="mobile" :selected="coordinateFilter"
+            :jobs="jobs" :x="applied.x" :y="applied.y" @select="filterSamples"
+          >
+            <UiButton
+              v-if="coordinateFilter && !mobile" variant="outline" size="sm" class="h-7 text-xs"
+              @click="showSamples"
+            >查看 {{ number.format(filteredJobs.length) }} 条职位</UiButton>
+          </ScatterPlot>
         </div>
       </section>
 
       <section
         v-show="!mobile || sampleView === 'chart'"
-        class="@container flex min-w-0 flex-col rounded-lg border bg-card xl:h-[21.25rem] xl:overflow-hidden"
+        class="@container flex min-w-0 flex-col rounded-lg border bg-card"
+        :class="{ 'xl:h-[21.25rem]': !rankingExpanded }"
         aria-labelledby="salary-ranking-title"
         :aria-busy="rankingPending"
       >
@@ -642,8 +674,23 @@ onMounted(async () => {
           <UiButton size="sm" variant="outline" :aria-disabled="rankingPending" @click="retryRanking">重新读取排行</UiButton>
         </div>
         <div
-          v-else role="region" aria-label="排行结果" tabindex="0"
-          class="min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible"
+          v-else-if="!mobile" class="flex flex-wrap items-center gap-x-2 border-b px-3 py-1 text-xs text-muted-foreground"
+        >
+          <span>共 {{ ranking.length }} 项</span>
+          <template v-if="ranking.length > 5">
+            <span v-if="!rankingExpanded" class="@min-[26rem]:hidden">第 1–5 名</span>
+            <span v-if="!rankingExpanded && ranking.length > 10" class="hidden @min-[26rem]:inline">第 1–10 名</span>
+            <UiButton
+              variant="ghost" size="sm" class="ml-auto h-6 px-2 text-xs"
+              :class="{ '@min-[26rem]:hidden': ranking.length <= 10 && !rankingExpanded }"
+              :aria-expanded="rankingExpanded" @click="rankingExpanded = !rankingExpanded"
+            >{{ rankingExpanded ? '收起榜单' : '展开完整榜单' }}</UiButton>
+          </template>
+        </div>
+        <div
+          v-if="ranking.length" role="region" aria-label="排行结果" tabindex="0"
+          class="min-h-0 overflow-auto [&>[data-slot=table-container]]:overflow-visible"
+          :class="{ 'flex-1': !rankingExpanded }"
         >
           <UiTable class="text-xs">
             <UiTableCaption class="sr-only">按样本平均薪资排序的高薪职位，单位 K</UiTableCaption>
@@ -657,12 +704,21 @@ onMounted(async () => {
               </UiTableRow>
             </UiTableHeader>
             <UiTableBody>
-              <UiTableRow v-for="(row, index) in ranking" :key="`${row.position}:${index}`">
+              <UiTableRow
+                v-for="(row, index) in ranking" :key="`${row.position}:${index}`"
+                :class="{
+                  hidden: !mobile && !rankingExpanded && index >= 10,
+                  '@max-[26rem]:hidden': !mobile && !rankingExpanded && index >= 5,
+                }"
+              >
                 <UiTableCell class="px-2 py-0.5 text-right font-mono tabular-nums text-muted-foreground">{{ String(index + 1).padStart(2, '0') }}</UiTableCell>
                 <UiTableCell class="max-w-40 px-2 py-0.5 font-medium">
                   <span class="flex min-w-0 items-baseline gap-1">
                     <span class="truncate" :title="row.position">{{ row.position }}</span>
                     <span class="shrink-0 font-mono text-xs font-normal tabular-nums text-muted-foreground">{{ number.format(row.count) }} 条</span>
+                  </span>
+                  <span v-if="!mobile" class="block whitespace-normal text-muted-foreground @min-[26rem]:hidden">
+                    推荐城市 {{ row.city || '—' }}<template v-if="row.citySalary != null"> · {{ number.format(row.citySalary) }} K</template>
                   </span>
                 </UiTableCell>
                 <UiTableCell class="px-2 py-0.5 text-right font-mono font-semibold tabular-nums text-accent-data-foreground">{{ number.format(row.average) }} K</UiTableCell>
@@ -686,21 +742,20 @@ onMounted(async () => {
       class="flex min-w-0 flex-col rounded-lg border bg-card"
       aria-labelledby="job-samples-title"
     >
-      <header class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-[0.5px] border-border/70 px-3 py-2">
-        <div class="flex min-w-0 items-baseline gap-2">
-          <h2 id="job-samples-title" tabindex="-1" class="shrink-0 text-sm font-semibold">职位样本明细</h2>
-          <p class="truncate text-xs text-muted-foreground" :title="`已应用 ${conditionScope(applied)} · 同名及相同分类码可重复`">
-            已应用 {{ conditionScope(applied) }} · 同名及相同分类码可重复
-          </p>
-        </div>
+      <header class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-[0.5px] border-border/70 px-3 py-1 sm:min-h-10">
+        <h2 id="job-samples-title" tabindex="-1" class="shrink-0 scroll-mt-20 text-sm font-semibold">职位样本明细</h2>
+        <p class="min-w-0 truncate text-xs text-muted-foreground sm:flex-1" :title="`已应用 ${conditionScope(applied)} · 同名及相同分类码可重复`">
+          已应用 {{ conditionScope(applied) }} · 同名及相同分类码可重复
+        </p>
+        <template v-if="coordinateFilter">
+          <p role="status" class="text-xs">坐标筛选 · {{ axisName(applied.x) }} {{ number.format(coordinateFilter.x) }} · {{ axisName(applied.y) }} {{ number.format(coordinateFilter.y) }}</p>
+          <UiButton type="button" variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="coordinateFilter = null">显示全部样本</UiButton>
+          <UiButton v-if="!mobile" variant="outline" size="sm" class="h-7 px-2 text-xs" @click="returnToChart">返回图表</UiButton>
+        </template>
         <span class="font-mono text-xs tabular-nums text-muted-foreground" aria-live="polite">
           {{ number.format((samplePage - 1) * size + 1) }}–{{ number.format(Math.min(samplePage * size, filteredJobs.length)) }} / {{ number.format(filteredJobs.length) }} 条
         </span>
       </header>
-      <div v-if="coordinateFilter" class="flex flex-wrap items-center gap-2 border-b px-3 py-1 text-sm">
-        <p role="status">坐标筛选 · {{ axisName(applied.x) }} {{ number.format(coordinateFilter.x) }} · {{ axisName(applied.y) }} {{ number.format(coordinateFilter.y) }}</p>
-        <UiButton type="button" variant="ghost" size="sm" @click="coordinateFilter = null">显示全部样本</UiButton>
-      </div>
       <ul v-if="mobile" role="list" aria-label="当前页职位样本" class="divide-y">
         <li v-for="job in visible" :key="job.key">
           <UiButton
@@ -733,16 +788,16 @@ onMounted(async () => {
         v-else
         :key="`${samplePage}:${size}`"
         role="region" aria-label="当前页职位样本" tabindex="0"
-        class="max-h-[60dvh] min-w-0 overflow-auto scroll-pt-8 [&>[data-slot=table-container]]:overflow-visible"
+        class="min-w-0 overflow-x-auto @5xl:overflow-visible [&>[data-slot=table-container]]:overflow-visible"
       >
-        <UiTable class="text-xs">
+        <UiTable class="text-xs @5xl:table-fixed">
           <UiTableCaption class="sr-only">招聘职位样本及薪资、学历和经验要求</UiTableCaption>
           <UiTableHeader class="sticky top-0 z-10 bg-muted">
             <UiTableRow>
-              <UiTableHead class="h-7 px-3">职位名称</UiTableHead>
-              <UiTableHead class="hidden h-7 px-2 @4xl:table-cell">公司名称</UiTableHead>
+              <UiTableHead class="h-7 px-3 @5xl:w-1/5">职位名称</UiTableHead>
+              <UiTableHead class="hidden h-7 px-2 @4xl:table-cell @5xl:w-1/6">公司名称</UiTableHead>
               <UiTableHead class="hidden h-7 px-2 @2xl:table-cell">城市</UiTableHead>
-              <UiTableHead class="h-7 px-2 text-right">薪资 / 折算</UiTableHead>
+              <UiTableHead class="h-7 px-2 text-right @5xl:w-44">薪资 / 折算</UiTableHead>
               <UiTableHead class="hidden h-7 px-2 @3xl:table-cell">学历</UiTableHead>
               <UiTableHead class="hidden h-7 px-2 @4xl:table-cell">经验</UiTableHead>
               <UiTableHead class="hidden h-7 px-2 @2xl:table-cell">分析状态</UiTableHead>
@@ -808,8 +863,8 @@ onMounted(async () => {
               <UiPaginationPrevious size="icon-sm" aria-label="上一页"><RiArrowLeftSLine aria-hidden="true" /></UiPaginationPrevious>
               <template v-for="(item, index) in items" :key="index">
                 <UiPaginationItem
-                  v-if="item.type === 'page'" :value="item.value" :is-active="item.value === page"
-                  :aria-label="`第 ${item.value} 页`" :aria-current="item.value === page ? 'page' : undefined" size="icon-sm"
+                  v-if="item.type === 'page'" :value="item.value" :is-active="item.value === samplePage"
+                  :aria-label="`第 ${item.value} 页`" :aria-current="item.value === samplePage ? 'page' : undefined" size="icon-sm"
                   class="font-mono tabular-nums"
                 >{{ item.value }}</UiPaginationItem>
                 <UiPaginationEllipsis v-else />
