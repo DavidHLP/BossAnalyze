@@ -69,7 +69,6 @@ function move(event: KeyboardEvent, rowIndex: number, columnIndex: number) {
   <UiCard class="min-w-0 gap-2 p-3">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <h2 class="text-base font-semibold text-balance" title="按服务端小时或分钟查看访问集中时段。">访问时间热力图</h2>
-      <span v-if="buckets && mode === 'hours'" class="text-xs text-muted-foreground">最近 7 个有记录日期</span>
       <div v-if="buckets" class="ms-auto flex gap-1" role="group" aria-label="时间粒度">
         <UiButton size="sm" :variant="mode === 'hours' ? 'secondary' : 'outline'" :aria-pressed="mode === 'hours'" @click="mode = 'hours'">小时热力</UiButton>
         <UiButton size="sm" :variant="mode === 'minutes' ? 'secondary' : 'outline'" :aria-pressed="mode === 'minutes'" @click="mode = 'minutes'">分钟热力</UiButton>
@@ -78,6 +77,13 @@ function move(event: KeyboardEvent, rowIndex: number, columnIndex: number) {
         <option v-for="hour in minuteHours" :key="hour" :value="hour">{{ hour }} 时</option>
       </UiSelect>
     </div>
+    <p v-if="rows.length" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <span v-if="mode === 'hours'" class="tabular-nums">
+        {{ dates[0] }}<template v-if="dates.length > 1"> 至 {{ dates.at(-1) }}</template> ·
+        {{ dates.length === 7 ? '最近 7' : dates.length }} 个有记录日期
+      </span>
+      <span>记录未标注时区</span>
+    </p>
     <slot />
     <p v-if="buckets && !rows.length" role="status" class="text-sm text-muted-foreground">当前粒度没有可展示的缓存数据。</p>
     <template v-if="rows.length">

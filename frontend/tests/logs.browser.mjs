@@ -101,6 +101,36 @@ test('同账号跨标签竞争只提交一次，受理后跨路由和刷新保�
   assert.equal(posts, 2)
 })
 
+test('空缓存中新触发的分析收到首份快照后刷新访问概览', async t => {
+  let ready = false
+  const { page } = await logsSession(t, {
+    async configure(context) {
+      await context.route(triggerRoute, route => {
+        ready = true
+        return route.fulfill({ status: 200, contentType: 'text/plain', body: '分析任务已触发' })
+      })
+      await context.route('**/logs/dashboard/stats', route => ready
+        ? route.fulfill({ json: { code: 200, data: {
+          generatedAt: '2026-11-20T10:00:00.000Z',
+          overview: { totalVisits: 42 },
+          weekdayStatistics: { weekdayStats: {} },
+        } } })
+        : route.fulfill({ status: 204 }))
+      await context.route('**/logs/stats', route => ready
+        ? route.fulfill({ json: { code: 200, data: { totalVisits: 42, uniqueIps: 6 } } })
+        : route.fulfill({ status: 204 }))
+    },
+  })
+  await page.getByText('尚未生成快照。生成后可刷新读取。').waitFor()
+  await page.clock.install()
+  await trigger(page).click()
+  await confirm(page).click()
+  await receipt(page).waitFor()
+  await page.clock.fastForward(10_001)
+  await page.getByText('已读取到更新的日志快照').waitFor({ timeout: 3000 })
+  await page.getByRole('region', { name: '快照指标' }).getByText('42', { exact: true }).waitFor()
+})
+
 test('读取日志区分初次延迟、同一快照、读取失败、空缓存与真零', async t => {
   const time = '2026-11-20T10:00:00.000Z'
   let phase = 'sample'
@@ -187,6 +217,30 @@ test('读取日志区分初次延迟、同一快照、读取失败、空缓存�
   const denied = page.getByRole('alert').filter({ hasText: '当前账号缺少日志读取权限。' })
   assert.ok(await denied.getByRole('button', { name: '重试读取热力图' }).isVisible())
   assert.ok(await retry.isVisible())
+})
+
+test('桌面日志将快照的生成时间与热力图实际日期分开标注', async t => {
+  const { page } = await logsSession(t, {
+    viewport: { width: 1366, height: 768 },
+    async configure(context) {
+      await context.route('**/logs/heatmap', route => route.fulfill({
+        json: { code: 200, data: {
+          hourHeatmap: { '2026-11-30 04': { count: 19 }, '2026-12-02 01': { count: 32 } },
+          minuteHeatmap: { '2026-12-02 01:25': { count: 5 } },
+        } },
+      }))
+    },
+  })
+  const metrics = page.getByRole('region', { name: '快照指标' })
+  await metrics.locator('time').waitFor()
+  assert.match(await metrics.innerText(), /快照生成时间.*未提供数据截止时间/s)
+  await page.getByRole('button', { name: /2026-12-02 01 · 32 次访问/ }).waitFor()
+  const range = page.getByText('2026-11-30 至 2026-12-02 · 2 个有记录日期')
+  assert.ok(await range.isVisible())
+  assert.ok(await page.getByText('记录未标注时区', { exact: true }).isVisible())
+  await page.getByRole('button', { name: '分钟热力' }).click()
+  assert.ok(await range.isHidden())
+  assert.ok(await page.getByText('记录未标注时区', { exact: true }).isVisible())
 })
 
 test('390px 下趋势和热力图提供精确时段的触控入口，并保留方向键导航', async t => {
