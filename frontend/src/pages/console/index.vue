@@ -38,10 +38,10 @@ const metrics = computed(() => {
     { title: '总访问量', value: data?.visits, description: '配置日志目录内的 API 请求' },
     { title: '独立访客', value: data?.visitors, description: '按 IP 去重' },
     {
-      title: '快照内峰值小时',
+      title: '全快照峰值小时',
       value: peak,
-      hour: peakHour?.label.slice(11),
-      description: '该小时访问次数',
+      unit: '次',
+      description: peakHour ? `${peakHour.label}:00（记录时区未知）` : '该小时访问次数',
     },
   ]
 })
@@ -119,7 +119,7 @@ onMounted(loadOverview)
       </UiButton>
     </header>
 
-    <UiCard class="grid min-w-0 gap-0 py-0 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <UiCard role="group" aria-label="简历与招聘" class="grid min-w-0 gap-0 py-0 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <section class="flex min-h-44 min-w-0 flex-col items-start gap-3 p-5" aria-labelledby="resume-title" :aria-busy="resumeState === 'loading'">
         <h2 id="resume-title" class="flex items-center gap-2 font-medium text-muted-foreground">
           <RiFileEditLine class="size-5" aria-hidden="true" />
@@ -198,8 +198,8 @@ onMounted(loadOverview)
                   :class="{ 'text-accent-data-foreground': index === 0 }"
                 >
                   <template v-if="metric.value != null">
-                    <template v-if="metric.hour">{{ metric.hour }}:00 · </template>{{ number.format(metric.value) }}
-                    <span v-if="metric.hour" class="text-xs font-normal text-muted-foreground">次</span>
+                    {{ number.format(metric.value) }}
+                    <span v-if="metric.unit" class="text-xs font-normal text-muted-foreground">{{ metric.unit }}</span>
                   </template>
                   <template v-else>—</template>
                 </span>
@@ -214,8 +214,9 @@ onMounted(loadOverview)
           <div v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
             <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <RiTimeLine class="size-4" aria-hidden="true" />
-              快照时间
+              快照生成时间
               <time :datetime="snapshot.generatedAt" :title="snapshot.generatedAt" class="break-all font-mono tabular-nums">{{ snapshotTime(snapshot.generatedAt) }}</time>
+              <span>数据截止时间未知</span>
             </p>
             <p class="min-w-0">{{ snapshotScope }}</p>
           </div>
@@ -224,7 +225,12 @@ onMounted(loadOverview)
     </UiCard>
 
     <section class="min-w-0 divide-y border bg-card px-4 text-sm" aria-label="账号与授权">
-      <nav v-if="shortcuts.length || !canViewDashboard" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" aria-labelledby="shortcuts-title">
+      <nav
+        v-if="shortcuts.length || !canViewDashboard"
+        aria-labelledby="shortcuts-title"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
+        :class="{ 'lg:group-has-[[data-slot=sidebar][data-state=expanded]]/sidebar-wrapper:hidden': shortcuts.length }"
+      >
         <h2 id="shortcuts-title" class="font-medium text-muted-foreground">授权快捷入口</h2>
         <p v-if="!shortcuts.length" class="text-xs text-muted-foreground">当前账号暂无可用的授权快捷入口。</p>
         <UiButton v-for="item in shortcuts" :key="item.path" variant="ghost" size="sm" class="max-w-full" as-child>

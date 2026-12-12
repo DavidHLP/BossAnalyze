@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RiArrowRightSLine, RiComputerLine, RiMoonLine, RiRefreshLine, RiServerLine, RiSunLine } from '@remixicon/vue'
+import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { checkServiceHealth } from '@/api/log/accesslog'
@@ -16,6 +17,26 @@ const sections = [
   { hash: '#service-status', label: '服务状态' },
   { hash: '#appearance', label: '界面显示偏好' },
 ]
+
+const settings = ref<HTMLElement>()
+const navigation = ref<HTMLElement>()
+const narrow = useMediaQuery('(width < 64rem)')
+const spansScreens = ref(false)
+const showNavigation = computed(() => narrow.value || spansScreens.value)
+
+function measureSettings() {
+  const page = settings.value
+  if (!page) return
+  // Exclude the navigation itself so showing it cannot keep the page overflowing.
+  const extra = navigation.value
+    ? navigation.value.offsetHeight + parseFloat(getComputedStyle(page).rowGap)
+    : 0
+  spansScreens.value = page.getBoundingClientRect().bottom + window.scrollY - extra > window.innerHeight
+}
+
+useResizeObserver(settings, measureSettings)
+useEventListener('resize', measureSettings)
+
 const themeOptions = [
   { value: 'light', label: '浅色', icon: RiSunLine },
   { value: 'dark', label: '深色', icon: RiMoonLine },
@@ -71,9 +92,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-5" aria-labelledby="settings-title">
+  <section ref="settings" class="flex min-w-0 flex-col gap-5" aria-labelledby="settings-title">
     <h1 id="settings-title" class="text-2xl font-semibold tracking-tight">系统设置</h1>
-    <nav aria-label="设置分区" class="flex flex-wrap gap-1 border-b pb-2">
+    <nav v-if="showNavigation" ref="navigation" aria-label="设置分区" class="flex flex-wrap items-center gap-1 border-b pb-2">
+      <span class="hidden text-sm text-muted-foreground lg:inline">跳至</span>
       <RouterLink
         v-for="section in sections"
         :key="section.hash"
@@ -87,7 +109,7 @@ onMounted(() => {
 
     <section
       id="account-access"
-      tabindex="-1"
+      :tabindex="showNavigation ? -1 : 0"
       class="scroll-mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
       aria-labelledby="account-access-title"
     >
@@ -110,7 +132,7 @@ onMounted(() => {
     <div class="grid min-w-0 items-stretch gap-5 lg:grid-cols-2">
       <section
         id="service-status"
-        tabindex="-1"
+        :tabindex="showNavigation ? -1 : 0"
         class="h-full scroll-mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
         aria-labelledby="service-status-title"
       >
@@ -177,7 +199,7 @@ onMounted(() => {
 
       <section
         id="appearance"
-        tabindex="-1"
+        :tabindex="showNavigation ? -1 : 0"
         class="h-full scroll-mt-6 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
         aria-labelledby="appearance-title"
       >
